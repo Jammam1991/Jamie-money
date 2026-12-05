@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { money } from "@/lib/data";
+import { settlementBeyondGymShare } from "@/lib/monthlyExtras";
 
 // The Debt card on Financial Picture: one big number, a switch between the
 // whole household's debt and Jamie's part of it, and what's been added
@@ -27,6 +28,7 @@ export type DebtTotals = {
   carLoans: number; // less the old-car debt inside them, which joint counts
   negEquity: number; // old-car debt rolled into a car loan, counted in joint
   jamie: number;
+  gymShare: number; // what Jamie owes Chris for the gym — inside jamie, and inside the settlement
   secured: number | null; // null when Money App couldn't be reached
 };
 
@@ -62,7 +64,7 @@ export default function DebtCard({
       ? `${isFuture ? `${by} ` : ""}Everything Chris and Jamie owe together, gym included${shown.negEquity > 0 ? `, plus ${money(shown.negEquity)} of old-car debt rolled into the car loan` : ""}. Not counted: TD Bank, ${money(shown.tdBank)}; car loans, ${money(shown.carLoans)}`
       : view === "secured"
         ? `${isFuture ? `${by} ` : ""}Everything in Jamie's name: his own cards and loans, his car, and the gym debts he signed for.`
-        : `${isFuture ? `${by} ` : ""}Not counted: divorce settlement, ${money(settlement)}`;
+        : `${isFuture ? `${by} ` : ""}${settlementNote(settlement, shown.gymShare)}`;
 
   return (
     <div className="rounded-3xl border border-border bg-card p-5">
@@ -149,6 +151,19 @@ export default function DebtCard({
       </div>
     </div>
   );
+}
+
+// The divorce proposal already includes what Jamie owes Chris for the gym, and
+// that's counted in this total. So only the rest of the proposal is "not
+// counted" — the card used to name the whole of it, which read as though Jamie
+// owed it on top of everything here (Chris, 2026-12-05).
+function settlementNote(settlement: number, gymShare: number): string {
+  if (settlement < 1) return "";
+  const rest = settlementBeyondGymShare(settlement, gymShare);
+  const proposal = `the ${money(settlement)} divorce proposal (a rough estimate)`;
+  if (gymShare < 1) return `Not counted: ${proposal}.`;
+  if (rest < 1) return `Includes the ${money(gymShare)} he owes Chris for the gym, which covers ${proposal}.`;
+  return `Includes the ${money(gymShare)} he owes Chris for the gym. Not counted: the other ${money(rest)} of ${proposal}.`;
 }
 
 // The joint total with the old-car debt handed back to the car loans.

@@ -38,7 +38,7 @@ import {
 import { groupByCategory } from "@/lib/debtCategories";
 import { CARRY_CATEGORIES, type ChrisCarry } from "@/lib/chrisCarry";
 import { SECURITY_DEPOSIT } from "@/lib/offsets";
-import { DEFAULT_SPLIT_PCT, gymShareFigures } from "@/lib/monthlyExtras";
+import { DEFAULT_SPLIT_PCT, gymShareFigures, settlementBeyondGymShare } from "@/lib/monthlyExtras";
 import { parseReportText, type ParsedDebt } from "@/lib/parseReport";
 import { extractPdfText } from "@/lib/pdfText";
 import PlaidConnect from "@/components/PlaidConnect";
@@ -333,22 +333,26 @@ export default function DebtClient({
   const chrisRemainingShare = dueToChrisTotal - jamieOwesChris;
 
   // ── Carrying now, and the settlement kept out of it ────────────────────────
-  // Everything owed, the settlement included. Kept because the settlement card
-  // needs to say what the two figures come to together — but it is NOT what
-  // the headline shows.
-  const owedIncludingSettlement =
-    total + settlement.balance + businessTotal + jamieOwesChris;
+  // What Jamie is actually carrying, without the divorce settlement. The
+  // settlement is deferred — not his to pay right now — and a headline that
+  // folds it in tells him he owes more this month than he does. It gets its
+  // own card underneath instead, so nothing is hidden; it just stops inflating
+  // the number he plans around.
+  const carryingTotal = total + businessTotal + jamieOwesChris;
 
-  // What Jamie is actually carrying: the same money without the divorce
-  // settlement. The settlement is deferred — not his to pay right now — and a
-  // headline that folds it in tells him he owes $54,000 more this month than
-  // he does. It gets its own card underneath instead, so nothing is hidden;
-  // it just stops inflating the number he plans around.
-  const carryingTotal = owedIncludingSettlement - settlement.balance;
+  // Everything owed, the settlement included — for the settlement card, NOT
+  // the headline. The proposal already includes Jamie's gym share (Chris,
+  // 2026-12-05), and that share is already in carryingTotal, so only the rest
+  // of the proposal goes on top. Adding all of it counted the share twice.
+  const settlementOnTop = settlementBeyondGymShare(settlement.balance, jamieOwesChris);
+  const owedIncludingSettlement = carryingTotal + settlementOnTop;
 
-  // Same cut on the monthly side: every payment except the settlement's.
+  // Same on the monthly side: every payment except the settlement's. With the
+  // proposal, its payment takes the place of the gym-share payment — it pays
+  // that money too — rather than coming on top of it.
   const monthlyTotal = totalMinimum(debts) + jamieMonthlyToChris;
-  const monthlyIncludingSettlement = monthlyTotal + settlement.minPayment;
+  const monthlyIncludingSettlement =
+    settlementOnTop > 0 ? monthlyTotal - jamieMonthlyToChris + settlement.minPayment : monthlyTotal;
 
   // What's left once the things coming back are counted. The deposit is
   // already inside the total above — it came off the gym investment — so only
@@ -710,6 +714,13 @@ export default function DebtClient({
             </>
           )}
         </p>
+        {jamieOwesChris >= 1 && (
+          <p className="mt-1 text-xs text-muted">
+            It already includes the {money(jamieOwesChris)} Jamie owes Chris for the gym, which is
+            counted in what he&apos;s carrying now
+            {settlementOnTop >= 1 ? `, so only the other ${money(settlementOnTop)} would come on top.` : "."}
+          </p>
+        )}
       </div>
     );
   }
@@ -1079,16 +1090,25 @@ export default function DebtClient({
           {settlementPanel()}
 
           {/* What the two come to together, so the money taken out of the
-              headline is still added back somewhere on the page. */}
+              headline is still added back somewhere on the page — only the
+              part of the proposal that isn't already his gym share. */}
           <div className="mt-3 space-y-1 border-t border-border pt-2.5 text-[13px]">
             <div className="flex items-center justify-between">
               <span className="text-muted">Carrying now</span>
               <span>{money(carryingTotal)}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-muted">+ Divorce Proposal</span>
-              <span>{money(settlement.balance)}</span>
+              <span className="text-muted">
+                {jamieOwesChris >= 1 ? "+ Rest of the Divorce Proposal" : "+ Divorce Proposal"}
+              </span>
+              <span>{money(settlementOnTop)}</span>
             </div>
+            {jamieOwesChris >= 1 && (
+              <p className="text-[11px] text-muted">
+                {money(settlement.balance)} rough estimate, less the {money(Math.min(jamieOwesChris, settlement.balance))}{" "}
+                gym share already in &ldquo;Carrying now&rdquo;
+              </p>
+            )}
             <div className="flex items-center justify-between border-t border-border pt-1.5 font-semibold">
               <span>= Owed in total</span>
               <span>{money(owedIncludingSettlement)}</span>

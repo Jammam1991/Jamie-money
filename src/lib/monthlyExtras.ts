@@ -41,6 +41,20 @@ export function settlementFigures(
 }
 
 /**
+ * The part of the divorce proposal that isn't already counted as Jamie's gym
+ * share.
+ *
+ * Chris, 2026-12-05, asked why Jamie would "owe 200K plus another 138K": the
+ * proposal "is included" — it already covers Jamie's share of the money Chris
+ * put into the gym — "and it was just a rough estimate". So adding the whole
+ * proposal to a total that already holds the gym share counted that share
+ * twice. Only this remainder ever goes on top.
+ */
+export function settlementBeyondGymShare(settlement: number, gymShare: number): number {
+  return Math.max(0, settlement - Math.max(0, gymShare));
+}
+
+/**
  * Jamie's share of the gym investment, and of what it costs Chris to carry it.
  *
  * His share of the cost is the same fraction as his share of the balance — he

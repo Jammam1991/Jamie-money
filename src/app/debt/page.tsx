@@ -21,7 +21,7 @@ import { getHouseholdPicture, type HouseholdAccount } from "@/lib/householdPictu
 import type { Debt } from "@/lib/data";
 import { getPlanBase } from "@/lib/retirementPlanFeed";
 import { resolveInputs } from "@/lib/retirementPlan";
-import { jamieResponsibleTotal, jamieSecuredDebt, spendingDebt } from "@/lib/debtTotals";
+import { jamieGymShare, jamieResponsibleTotal, jamieSecuredDebt, spendingDebt } from "@/lib/debtTotals";
 import { debtsAfterWaves, getRefinanceFuture, householdAfterWaves } from "@/lib/refinanceFuture";
 import { ficoLabel } from "@/lib/creditReport";
 import { HOME_TZ } from "@/lib/calendar";
@@ -126,6 +126,7 @@ async function DebtSection({ today }: { today: string }) {
       carLoans: joint?.carLoans ?? 0,
       negEquity: joint?.negEquity ?? 0,
       jamie: jamieResponsibleTotal(jamieDebts, splitTerms),
+      gymShare: jamieGymShare(jamieDebts, splitTerms),
       secured: accounts ? jamieSecuredDebt(accounts) : null,
     };
   };
