@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { money } from "@/lib/data";
 import { settlementBeyondGymShare } from "@/lib/monthlyExtras";
+import { breakdownGroups, breakdownRows, gymShareSteps, type BreakdownRow, type DebtParts } from "@/lib/debtBreakdown";
 
 // The Debt card on Financial Picture: one big number, a switch between the
 // whole household's debt and Jamie's part of it, and what's been added
@@ -30,6 +32,7 @@ export type DebtTotals = {
   jamie: number;
   gymShare: number; // what Jamie owes Chris for the gym — inside jamie, and inside the settlement
   secured: number | null; // null when Money App couldn't be reached
+  parts: DebtParts; // the accounts behind each number, for "See what's in this"
 };
 
 export default function DebtCard({
@@ -45,6 +48,7 @@ export default function DebtCard({
 }) {
   const [view, setView] = useState<View>(current.joint === null ? "jamie" : "joint");
   const [negEquityOn, setNegEquityOn] = useState(true);
+  const [open, setOpen] = useState(false);
   const shown = negEquityOn ? current : withoutNegEquity(current);
   const value = view === "joint" ? shown.joint : view === "secured" ? shown.secured : shown.jamie;
   const hasNegEquity = current.negEquity > 0;
@@ -54,7 +58,7 @@ export default function DebtCard({
       ? `Everything Chris and Jamie owe together, gym included${shown.negEquity > 0 ? `, plus ${money(shown.negEquity)} of old-car debt rolled into the car loan` : ""}. Not counted: TD Bank, ${money(shown.tdBank)}; car loans, ${money(shown.carLoans)}`
       : view === "secured"
         ? `Everything in Jamie's name: his own cards and loans, his car, and the gym debts he signed for.`
-        : settlementNote(settlement, shown.gymShare);
+        : settlementNote(settlement, gymShareSteps(shown.parts.jamie.gymShare).owes);
 
   return (
     <div className="rounded-[1.6rem] border border-rose-200/80 bg-gradient-to-br from-rose-50 to-white p-5 shadow-sm">
@@ -105,9 +109,193 @@ export default function DebtCard({
         <p className="mt-2 text-[12px] text-muted">{note}</p>
       </div>
 
+      {value !== null && (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            className="mx-auto flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-semibold text-rose-700 hover:bg-rose-100/60"
+          >
+            {open ? "Hide what's in this" : "See what's in this"}
+            <ChevronDown size={15} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+          </button>
+          {open && (
+            <Breakdown
+              key={`${view}-${negEquityOn}`}
+              view={view}
+              today={shown}
+              future={null}
+              futureDate={null}
+              negEquityOn={negEquityOn}
+              settlement={settlement}
+            />
+          )}
+        </div>
+      )}
+
       <div className="mt-5 grid grid-cols-2 gap-2">
         <Added label="Added this month" amount={thisMonth} />
         <Added label="Added this year" amount={thisYear} />
+      </div>
+    </div>
+  );
+}
+
+// ── "See what's in this" ─────────────────────────────────────────────────────
+// Chris, 2026-12-05: "i want to be able to drill down to see details." Two
+// levels, both closed until tapped: the groups that make up the big number
+// (they add up to it to the dollar), then the accounts inside a group. In
+// Future mode each line reads today → on the plan's date, so the debts the
+// waves pay down stand out.
+function Breakdown({
+  view,
+  today,
+  future,
+  futureDate,
+  negEquityOn,
+  settlement,
+}: {
+  view: View;
+  today: DebtTotals;
+  future: DebtTotals | null;
+  futureDate: string | null;
+  negEquityOn: boolean;
+  settlement: number;
+}) {
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const now = breakdownGroups(view, today.parts, negEquityOn);
+  const later = future ? breakdownGroups(view, future.parts, negEquityOn) : null;
+  const counted = breakdownRows(now.counted, later?.counted ?? null, true);
+  const notCounted = breakdownRows(now.notCounted, later?.notCounted ?? null, false);
+  const picked = future ?? today;
+  const steps = gymShareSteps(picked.parts.jamie.gymShare);
+  const proposal = Math.round(settlement);
+  const rest = settlementBeyondGymShare(proposal, steps.owes);
+  const toggle = (key: string) => setOpenGroup((g) => (g === key ? null : key));
+
+  return (
+    <div className="mt-2 space-y-2 text-left">
+      {futureDate && (
+        <div className="flex justify-end gap-1 px-3 text-[11px] text-muted">
+          Today → {longDate(futureDate)}
+        </div>
+      )}
+      <div className="overflow-hidden rounded-2xl bg-tint">
+        {counted.map((row, i) => (
+          <GroupRow key={row.key} row={row} open={openGroup === row.key} onTap={() => toggle(row.key)} first={i === 0}>
+            {row.key === "gymShare" ? <GymShareMath steps={steps} futureDate={futureDate} /> : null}
+          </GroupRow>
+        ))}
+      </div>
+
+      {(notCounted.length > 0 || (view === "jamie" && proposal >= 1)) && (
+        <div>
+          <div className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Not counted</div>
+          <div className="overflow-hidden rounded-2xl border border-border/70 text-muted">
+            {notCounted.map((row, i) => (
+              <GroupRow key={row.key} row={row} open={openGroup === row.key} onTap={() => toggle(row.key)} first={i === 0} />
+            ))}
+            {view === "jamie" && proposal >= 1 && (
+              <div className="px-3 py-2.5 text-[13px]">
+                <div className="flex items-start justify-between gap-3">
+                  <span>Rest of the divorce proposal</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{money(rest)}</span>
+                </div>
+                <p className="mt-1 text-[12px]">
+                  The {money(proposal)} proposal (a rough estimate) already includes the {money(steps.owes)} he owes
+                  Chris for the gym, so only the other {money(rest)} would be on top. The two are never added together.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GroupRow({
+  row,
+  open,
+  onTap,
+  first,
+  children,
+}: {
+  row: BreakdownRow;
+  open: boolean;
+  onTap: () => void;
+  first: boolean;
+  children?: React.ReactNode;
+}) {
+  const hasDetail = row.items.length > 0 || children;
+  return (
+    <div className={first ? "" : "border-t border-border/60"}>
+      <button
+        type="button"
+        onClick={onTap}
+        disabled={!hasDetail}
+        aria-expanded={open}
+        className="flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left text-[14px]"
+      >
+        <span className="flex items-start gap-1 font-medium">
+          {hasDetail && <ChevronDown size={15} className={`mt-0.5 shrink-0 text-muted transition-transform ${open ? "" : "-rotate-90"}`} />}
+          {row.label}
+        </span>
+        <Figures today={row.today} future={row.future} bold />
+      </button>
+      {open && hasDetail && (
+        <div className="pb-2 pl-8 pr-3">
+          {children ??
+            row.items.map((it) => (
+              <div key={it.id} className="flex items-start justify-between gap-3 py-1 text-[13px]">
+                <span className="text-muted">{it.name}</span>
+                <Figures today={it.today} future={it.future} />
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Today's figure, or today → future with the future in green when it fell.
+function Figures({ today, future, bold }: { today: number; future: number | null; bold?: boolean }) {
+  const weight = bold ? "font-semibold" : "";
+  if (future === null) return <span className={`shrink-0 tabular-nums ${weight}`}>{money(today)}</span>;
+  const color = future < today ? "var(--good)" : future > today ? "var(--neg)" : undefined;
+  return (
+    <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
+      <span className="text-muted">{money(today)}</span>
+      <span className="text-muted"> → </span>
+      <span className={weight} style={{ color }}>
+        {money(future)}
+      </span>
+    </span>
+  );
+}
+
+// The gym share in plain words, with figures that add up.
+function GymShareMath({ steps, futureDate }: { steps: ReturnType<typeof gymShareSteps>; futureDate: string | null }) {
+  const lines: [string, string][] = [
+    ["Gym loans in his name", money(steps.gymLoans)],
+    ["Chris's own money put into the gym (less the deposit coming back)", `+ ${money(steps.chrisPutIn)}`],
+    ["All that went into the gym", `= ${money(steps.wentIn)}`],
+    [`Jamie's split: ${steps.splitPct}% of that`, money(steps.share)],
+    ["Less the gym loans already in his name", `− ${money(steps.gymLoans)}`],
+  ];
+  return (
+    <div className="text-[13px]">
+      {futureDate && <div className="pb-1 text-[11px] text-muted">On {longDate(futureDate)}:</div>}
+      {lines.map(([label, fig]) => (
+        <div key={label} className="flex items-start justify-between gap-3 py-0.5">
+          <span className="text-muted">{label}</span>
+          <span className="shrink-0 tabular-nums">{fig}</span>
+        </div>
+      ))}
+      <div className="mt-1 flex items-start justify-between gap-3 border-t border-border/60 pt-1 font-semibold">
+        <span>What he owes Chris</span>
+        <span className="shrink-0 tabular-nums">= {money(steps.owes)}</span>
       </div>
     </div>
   );
@@ -117,7 +305,11 @@ export default function DebtCard({
 // that's counted in this total. So only the rest of the proposal is "not
 // counted" — the card used to name the whole of it, which read as though Jamie
 // owed it on top of everything here (Chris, 2026-12-05).
+// Both figures are whole dollars worked out from each other (the gym share
+// rounded first, the rest taken from that), so they always add up to the
+// proposal — rounding each on its own once showed $46,266 + $153,735.
 function settlementNote(settlement: number, gymShare: number): string {
+  settlement = Math.round(settlement);
   if (settlement < 1) return "";
   const rest = settlementBeyondGymShare(settlement, gymShare);
   const proposal = `the ${money(settlement)} divorce proposal (a rough estimate)`;
@@ -127,13 +319,23 @@ function settlementNote(settlement: number, gymShare: number): string {
 }
 
 // The joint total with the old-car debt handed back to the car loans.
-function withoutNegEquity(t: DebtTotals): DebtTotals {
+function withoutNegEquity<T extends DebtTotals>(t: T): T {
   return {
     ...t,
     joint: t.joint === null ? null : t.joint - t.negEquity,
     carLoans: t.carLoans + t.negEquity,
     negEquity: 0,
   };
+}
+
+// "2028-03-31" → "Mar 31, 2028".
+function longDate(iso: string): string {
+  return new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 // Red when the pile grew, green when more went back than went out.

@@ -21,7 +21,7 @@ import { getPayMonths } from "@/lib/gymPay";
 import { getHouseholdPicture } from "@/lib/householdPicture";
 import { getPlanBase } from "@/lib/retirementPlanFeed";
 import { resolveInputs } from "@/lib/retirementPlan";
-import { jamieGymShare, jamieResponsibleTotal, jamieSecuredDebt, spendingDebt } from "@/lib/debtTotals";
+import { jamieResponsibleParts, jamieSecuredDebt, jamieSecuredParts, spendingDebt, spendingDebtParts } from "@/lib/debtTotals";
 import { ficoLabel } from "@/lib/creditReport";
 import { HOME_TZ } from "@/lib/calendar";
 import { pageGate } from "@/lib/visibility";
@@ -137,14 +137,21 @@ async function DebtSection({ today }: { today: string }) {
   // Future Plan (Chris, 2026-12-05).
   const accounts = picture?.accounts ?? null;
   const joint = accounts ? spendingDebt(accounts) : null;
+  const jamie = jamieResponsibleParts(debts, splitTerms);
   const current: DebtTotals = {
     joint: joint?.total ?? null,
     tdBank: joint?.tdBank ?? 0,
     carLoans: joint?.carLoans ?? 0,
     negEquity: joint?.negEquity ?? 0,
-    jamie: jamieResponsibleTotal(debts, splitTerms),
-    gymShare: jamieGymShare(debts, splitTerms),
+    jamie: jamie.total,
+    gymShare: jamie.gymShare.balance,
     secured: accounts ? jamieSecuredDebt(accounts) : null,
+    // What's inside each number, for the card's "See what's in this".
+    parts: {
+      joint: accounts ? spendingDebtParts(accounts) : null,
+      jamie,
+      secured: accounts ? jamieSecuredParts(accounts) : null,
+    },
   };
 
   return (
