@@ -20,7 +20,7 @@ import { getPayMonths } from "@/lib/gymPay";
 import { getHouseholdPicture } from "@/lib/householdPicture";
 import { getPlanBase } from "@/lib/retirementPlanFeed";
 import { resolveInputs } from "@/lib/retirementPlan";
-import { jamieResponsibleTotal, jointDebtWithoutTdBank } from "@/lib/debtTotals";
+import { jamieResponsibleTotal, spendingDebt } from "@/lib/debtTotals";
 import { ficoLabel } from "@/lib/creditReport";
 import { HOME_TZ } from "@/lib/calendar";
 import { pageGate } from "@/lib/visibility";
@@ -113,12 +113,13 @@ async function DebtSection({ today }: { today: string }) {
     txs.filter((t) => t.txDate.startsWith(prefix)).reduce((s, t) => s + t.amount, 0) +
     pay.months.filter((p) => p.month.startsWith(prefix)).reduce((s, p) => s + p.difference, 0);
 
-  const joint = picture ? jointDebtWithoutTdBank(picture.accounts) : null;
+  const joint = picture ? spendingDebt(picture.accounts) : null;
 
   return (
     <DebtCard
       joint={joint?.total ?? null}
       tdBank={joint?.tdBank ?? 0}
+      carLoans={joint?.carLoans ?? 0}
       jamie={jamieResponsibleTotal(debts, splitTerms)}
       settlement={terms.total ?? divorce.support.amount * (terms.months ?? SETTLEMENT_MONTHS)}
       thisMonth={newSince(today.slice(0, 7))}
