@@ -7,17 +7,20 @@ import { money } from "@/lib/data";
 // whole household's debt and Jamie's own part of it, and what's been added
 // lately. Chris, 2026-11-08: "Have toggles (1. Total Joint Debt 2. Jamie
 // Responsible Total). Recent Debt (This month, This year added debt)".
+// Chris, 2026-12-05: the joint total leaves TD Bank out (see debtTotals).
 
 type View = "joint" | "jamie";
 
 export default function DebtCard({
   joint,
+  tdBank,
   jamie,
   settlement,
   thisMonth,
   thisYear,
 }: {
   joint: number | null; // null when Money App couldn't be reached
+  tdBank: number; // what the joint total leaves out
   jamie: number;
   settlement: number;
   thisMonth: number;
@@ -51,7 +54,7 @@ export default function DebtCard({
         <div className="text-[40px] font-black leading-none tracking-tight tabular-nums">{value === null ? "—" : money(value)}</div>
         <p className="mt-2 text-[12px] text-muted">
           {view === "joint"
-            ? "Everything Chris and Jamie owe together, gym and rental included"
+            ? `Everything Chris and Jamie owe together, gym included. Not counted: TD Bank, ${money(tdBank)}`
             : `Not counted: divorce settlement, ${money(settlement)}`}
         </p>
       </div>
