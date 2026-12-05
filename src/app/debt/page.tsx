@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { after } from "next/server";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, CreditCard, Gauge, Wallet, type LucideIcon } from "lucide-react";
 import ComingSoon from "@/components/ComingSoon";
+import { PageTitle } from "@/components/ui";
 import DebtCard, { type DebtTotals } from "@/components/picture/DebtCard";
 import AssetsCard from "@/components/picture/AssetsCard";
 import {
@@ -34,7 +35,8 @@ export const maxDuration = 30;
 // ── Financial Picture ────────────────────────────────────────────────────────
 // Chris, 2026-11-08: "This needs to be SUPER SIMPLE. Remove most of this." Three
 // cards — Debt, Assets, Credit — and everything the old page showed one tap
-// away under "See all the details" (/debt/details).
+// away under "See all the details" (/debt/details). Each card wears its colour
+// from the Home cards (Chris, 2026-12-05: Money App's card style app-wide).
 
 // The settlement's default length when Admin hasn't set one — same as Home.
 const SETTLEMENT_MONTHS = 60;
@@ -56,40 +58,58 @@ export default async function FinancialPicturePage() {
   const ira = plan.base ? resolveInputs(plan.base.settings, plan.base.live, today).fromChris : null;
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-xl font-medium">Financial Picture</h1>
+    <div>
+      <PageTitle>Financial Picture</PageTitle>
+      <div className="space-y-5">
+        <Section n={1} title="Debt" Icon={CreditCard} chip="bg-rose-500" label="text-rose-700">
+          <Suspense fallback={<div className="h-[230px] animate-pulse rounded-[1.6rem] border border-rose-200/80 bg-rose-50" />}>
+            <DebtSection today={today} />
+          </Suspense>
+        </Section>
 
-      <Section n={1} title="Debt">
-        <Suspense fallback={<div className="h-[230px] animate-pulse rounded-3xl border border-border bg-card" />}>
-          <DebtSection today={today} />
-        </Suspense>
-      </Section>
+        <Section n={2} title="Assets" Icon={Wallet} chip="bg-emerald-500" label="text-emerald-700">
+          <AssetsCard initial={assets} ira={ira} />
+        </Section>
 
-      <Section n={2} title="Assets">
-        <AssetsCard initial={assets} ira={ira} />
-      </Section>
+        <Section n={3} title="Credit" Icon={Gauge} chip="bg-teal-500" label="text-teal-700">
+          <CreditSummary history={ficoHistory} />
+        </Section>
 
-      <Section n={3} title="Credit">
-        <CreditSummary history={ficoHistory} />
-      </Section>
-
-      <Link
-        href="/debt/details"
-        className="flex items-center justify-center gap-1 py-2 text-[14px] font-medium text-muted hover:text-text"
-      >
-        See all the details
-        <ChevronRight size={16} />
-      </Link>
+        <Link
+          href="/debt/details"
+          className="flex items-center justify-center gap-1 py-2 text-[14px] font-medium text-muted hover:text-text"
+        >
+          See all the details
+          <ChevronRight size={16} />
+        </Link>
+      </div>
     </div>
   );
 }
 
-function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+function Section({
+  n,
+  title,
+  Icon,
+  chip,
+  label,
+  children,
+}: {
+  n: number;
+  title: string;
+  Icon: LucideIcon;
+  /** The icon square's colour and the heading's, as literal classes. */
+  chip: string;
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <section>
-      <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-text text-[12px] text-card">{n}</span>
-        {title}
+      <h2 className={`mb-2 flex items-center gap-2 px-1 text-[12px] font-bold uppercase tracking-[0.14em] ${label}`}>
+        <span className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-white shadow-sm ${chip}`}>
+          <Icon size={15} strokeWidth={2.2} />
+        </span>
+        {n} · {title}
       </h2>
       {children}
     </section>
@@ -156,7 +176,7 @@ function CreditSummary({ history }: { history: FicoEntry[] }) {
   const now = history.at(-1);
   if (!now) {
     return (
-      <div className="rounded-3xl border border-border bg-card p-5 text-[14px] text-muted">
+      <div className="rounded-[1.6rem] border border-teal-200/80 bg-gradient-to-br from-teal-50 to-white p-5 text-[14px] text-muted shadow-sm">
         No credit score yet. It shows here once one is logged in Money App.
       </div>
     );
@@ -170,7 +190,10 @@ function CreditSummary({ history }: { history: FicoEntry[] }) {
   const pct = Math.min(100, Math.max(0, ((now.score - 300) / 550) * 100));
 
   return (
-    <Link href="/credit-report" className="group block rounded-3xl border border-border bg-card p-5 transition-shadow hover:shadow-md">
+    <Link
+      href="/credit-report"
+      className="group block rounded-[1.6rem] border border-teal-200/80 bg-gradient-to-br from-teal-50 to-white p-5 shadow-sm transition-shadow hover:shadow-md"
+    >
       <div className="flex items-end justify-between gap-3">
         <div>
           <div className="text-[12px] text-muted">FICO score</div>

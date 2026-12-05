@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { pageByKey, type PageKey } from "@/lib/pages";
+import { TONES, pageTone } from "@/lib/hub";
 
 // The same tabs as the bottom bar, laid out for a mouse and a wide screen.
 //
@@ -20,23 +21,23 @@ export default function TopNav({ tabs }: { tabs: PageKey[] }) {
   return (
     <nav className="top-nav border-b border-border bg-card">
       <div className="mx-auto flex max-w-3xl items-center gap-1 px-6">
-        {visible.map(({ href, label, Icon }) => {
-          const active = pathname === href;
+        {visible.map(({ key, href, label, Icon }) => {
+          const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+          // The lit tab wears its page's colour, the same as its card on Home.
+          const hex = TONES[pageTone(key)].hex;
           return (
             <Link
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className="flex items-center gap-2 border-b-2 px-3 py-3 text-sm transition-colors"
+              className="my-1.5 flex items-center gap-2 rounded-full px-3.5 py-2 text-sm transition-colors hover:bg-tint"
               style={{
-                color: active ? "var(--text)" : "var(--muted)",
-                // The underline marks the current tab. Transparent rather than
-                // absent on the others, so nothing shifts by 2px on hover.
-                borderColor: active ? "var(--warn)" : "transparent",
-                fontWeight: active ? 500 : 400,
+                color: active ? hex : "var(--muted)",
+                background: active ? `${hex}1a` : undefined,
+                fontWeight: active ? 700 : 500,
               }}
             >
-              <Icon size={17} strokeWidth={active ? 2.2 : 1.8} />
+              <Icon size={17} strokeWidth={active ? 2.3 : 1.8} />
               {label}
             </Link>
           );

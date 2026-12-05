@@ -67,7 +67,7 @@ export default function DebtCard({
         : `${isFuture ? `${by} ` : ""}${settlementNote(settlement, shown.gymShare)}`;
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-5">
+    <div className="rounded-[1.6rem] border border-rose-200/80 bg-gradient-to-br from-rose-50 to-white p-5 shadow-sm">
       <div className="grid grid-cols-3 gap-1 rounded-full bg-tint p-1 text-[13px] font-medium">
         {(
           [

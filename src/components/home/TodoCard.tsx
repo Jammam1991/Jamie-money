@@ -41,6 +41,7 @@ export default function TodoCard({
   today,
   projectSteps,
   business = null,
+  bare = false,
 }: {
   // Null when the list couldn't be read — said, rather than shown as empty.
   initial: Todo[] | null;
@@ -48,6 +49,8 @@ export default function TodoCard({
   projectSteps: ProjectStepRow[];
   // His gym tasks due by tonight. Null when the gym dashboard isn't reachable.
   business?: Pick<GymDay, "tasks" | "taskCount" | "overdueCount" | "tasksUrl"> | null;
+  /** Drawn inside a Home pop-up: no icon-and-title row of its own. */
+  bare?: boolean;
 }) {
   const showBusiness = useShowBusiness();
   const biz = showBusiness ? business : null;
@@ -108,21 +111,31 @@ export default function TodoCard({
   const done = sorted.filter((t) => t.done);
 
   return (
-    <section className="h-full rounded-3xl border border-border bg-card p-5">
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "#6d28d918", color: "#6d28d9" }}>
-          <ListTodo size={18} />
-        </span>
-        <span className="flex-1 text-[16px] font-semibold">To do</span>
-        {open.length > 0 && <span className="text-[13px] text-muted">{open.length} left</span>}
-        {business !== null && <BusinessSwitch />}
-      </div>
+    <section className={bare ? "rounded-2xl border border-border bg-card p-4" : "h-full rounded-3xl border border-border bg-card p-5"}>
+      {/* Inside a Home pop-up the panel's header already says "To do". */}
+      {bare ? (
+        <div className="flex items-center gap-3">
+          <span className="flex-1 text-[13px] font-medium text-muted">
+            {open.length > 0 ? `${open.length} left` : "Add whatever's on your mind"}
+          </span>
+          {business !== null && <BusinessSwitch />}
+        </div>
+      ) : (
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "#6d28d918", color: "#6d28d9" }}>
+            <ListTodo size={18} />
+          </span>
+          <span className="flex-1 text-[16px] font-semibold">To do</span>
+          {open.length > 0 && <span className="text-[13px] text-muted">{open.length} left</span>}
+          {business !== null && <BusinessSwitch />}
+        </div>
+      )}
 
       {initial === null && (
         <p className="mt-3 text-[13px] text-warn">Your list couldn&apos;t be loaded just now. Refresh in a moment.</p>
       )}
 
-      <form onSubmit={add} className="mt-4 flex items-center gap-2 rounded-2xl border border-border bg-bg px-3 py-1.5 focus-within:border-[var(--muted)]">
+      <form onSubmit={add} className={`${bare ? "mt-3" : "mt-4"} flex items-center gap-2 rounded-2xl border border-border bg-bg px-3 py-1.5 focus-within:border-[var(--muted)]`}>
         <input
           ref={inputRef}
           value={text}

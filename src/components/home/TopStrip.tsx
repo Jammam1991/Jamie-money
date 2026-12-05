@@ -1,10 +1,9 @@
-import Link from "next/link";
-import { Newspaper, TrendingDown, TrendingUp } from "lucide-react";
-import { getMarkets, getNews, getWeather, type Quote } from "@/lib/topStrip";
+import { getMarkets, getWeather, type Quote } from "@/lib/topStrip";
 
 // The pieces across the top of Home. Each one fetches its own feed and is
 // wrapped in its own <Suspense> on the page, so a slow feed never holds up the
-// rest — and a dead one just isn't drawn.
+// rest — and a dead one just isn't drawn. (The headlines are a card on Home now,
+// with their list in its pop-up — see app/page.tsx.)
 
 // ── Stock ticker ─────────────────────────────────────────────────────────────
 
@@ -76,84 +75,4 @@ export async function WeatherChip() {
       </div>
     </div>
   );
-}
-
-// ── FICO, a small chip in the hello card ─────────────────────────────────────
-
-export function FicoChip({ score, change, href }: { score: number; change: number | null; href?: string }) {
-  const arrow = change === null || change === 0 ? null : change > 0 ? "up" : "down";
-  const body = (
-    <>
-      <span className="text-white/70">FICO</span>
-      <span className="font-semibold tabular-nums">{score}</span>
-      {arrow && (
-        <span
-          className="flex items-center gap-0.5 rounded-full px-1.5 text-[12px] font-semibold tabular-nums"
-          style={{ background: arrow === "up" ? "#c9f2df" : "#ffd9d5", color: arrow === "up" ? "#0f5c44" : "#8f1d16" }}
-        >
-          {arrow === "up" ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-          {Math.abs(change as number)}
-        </span>
-      )}
-    </>
-  );
-  const cls = "flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 font-medium";
-  return href ? (
-    <Link href={href} className={`${cls} transition-colors hover:bg-white/25`} title="Your credit score, and how it moved since the last one">
-      {body}
-    </Link>
-  ) : (
-    <span className={cls}>{body}</span>
-  );
-}
-
-// ── Top news ─────────────────────────────────────────────────────────────────
-
-function ago(iso: string | null): string {
-  if (!iso) return "";
-  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (mins < 60) return `${Math.max(1, mins)}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
-}
-
-export async function TopNews() {
-  const news = await getNews(8);
-  if (!news) return null;
-  const top = news.slice(0, 4);
-  const more = news.slice(4);
-  const row = (h: (typeof news)[number]) => (
-    <li key={h.url}>
-      <a href={h.url} target="_blank" rel="noreferrer" className="block py-2 hover:opacity-75">
-        <span className="line-clamp-2 text-[14px] font-medium leading-snug">{h.title}</span>
-        <span className="text-[12px] text-muted">
-          {[h.source, ago(h.publishedAt)].filter(Boolean).join(" · ")}
-        </span>
-      </a>
-    </li>
-  );
-  return (
-    <section className="rounded-3xl border border-border bg-card px-5 py-4">
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "#37415118", color: "#374151" }}>
-          <Newspaper size={18} />
-        </span>
-        <span className="flex-1 text-[16px] font-semibold">Top news</span>
-      </div>
-      <ul className="mt-2 divide-y divide-border">{top.map(row)}</ul>
-      {more.length > 0 && (
-        <details className="group">
-          <summary className="cursor-pointer list-none pt-1 text-[13px] font-medium text-muted group-open:hidden">
-            {more.length} more headlines
-          </summary>
-          <ul className="divide-y divide-border border-t border-border">{more.map(row)}</ul>
-        </details>
-      )}
-    </section>
-  );
-}
-
-export function TopNewsSkeleton() {
-  return <div className="h-[120px] animate-pulse rounded-3xl border border-border bg-card" />;
 }

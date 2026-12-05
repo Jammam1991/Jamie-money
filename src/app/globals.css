@@ -170,3 +170,54 @@ body {
   .ticker { overflow-x: auto; }
   .ticker-track { animation: none; }
 }
+
+/* ── The card pop-ups (components/hub/Hub.tsx) ───────────────────────────────
+   The panel slides up and the dimmer fades in as it opens. No fill-mode on
+   purpose: once it ends the panel has no transform, and a lingering one would
+   trap anything `position: fixed` inside it (a transformed ancestor becomes
+   the box `fixed` measures from). */
+@keyframes hubSheetIn {
+  from { transform: translateY(32px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+@keyframes hubScrimIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+:target > .hub-sheet-panel,
+[data-open="true"] > .hub-sheet-panel {
+  animation: hubSheetIn 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+:target > .hub-scrim,
+[data-open="true"] > .hub-scrim {
+  animation: hubScrimIn 0.2s ease-out;
+}
+/* While a panel is up the page behind holds still. */
+html.hub-locked,
+html.hub-locked body {
+  overflow: hidden;
+}
+
+/* The slide-out menu glides in from the right. Same rule: no fill-mode, so the
+   panel carries no transform once it's in. */
+@keyframes menuIn {
+  from { transform: translateX(24px); opacity: 0; }
+  to   { transform: translateX(0); opacity: 1; }
+}
+.menu-panel {
+  animation: menuIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.menu-scrim {
+  animation: hubScrimIn 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :target > .hub-sheet-panel,
+  [data-open="true"] > .hub-sheet-panel,
+  :target > .hub-scrim,
+  [data-open="true"] > .hub-scrim,
+  .menu-panel,
+  .menu-scrim {
+    animation: none;
+  }
+}
