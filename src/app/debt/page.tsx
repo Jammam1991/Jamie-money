@@ -3,7 +3,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { ChevronRight } from "lucide-react";
 import ComingSoon from "@/components/ComingSoon";
-import DebtCard from "@/components/picture/DebtCard";
+import DebtCard, { type DebtTotals } from "@/components/picture/DebtCard";
 import AssetsCard from "@/components/picture/AssetsCard";
 import {
   client,
@@ -17,10 +17,12 @@ import {
 } from "@/lib/store";
 import { autoSyncMoneyAppDebts } from "@/lib/moneyapp";
 import { getPayMonths } from "@/lib/gymPay";
-import { getHouseholdPicture } from "@/lib/householdPicture";
+import { getHouseholdPicture, type HouseholdAccount } from "@/lib/householdPicture";
+import type { Debt } from "@/lib/data";
 import { getPlanBase } from "@/lib/retirementPlanFeed";
 import { resolveInputs } from "@/lib/retirementPlan";
-import { jamieResponsibleTotal, spendingDebt } from "@/lib/debtTotals";
+import { jamieResponsibleTotal, jamieSecuredDebt, spendingDebt } from "@/lib/debtTotals";
+import { debtsAfterWaves, getRefinanceFuture, householdAfterWaves } from "@/lib/refinanceFuture";
 import { ficoLabel } from "@/lib/creditReport";
 import { HOME_TZ } from "@/lib/calendar";
 import { pageGate } from "@/lib/visibility";
@@ -97,7 +99,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
 // Streams in on its own: the joint total and the gym pay can each take a few
 // seconds, and Assets and Credit shouldn't wait for them.
 async function DebtSection({ today }: { today: string }) {
-  const [{ picture }, debts, splitTerms, txs, pay, divorce, terms] = await Promise.all([
+  const [{ picture }, debts, splitTerms, txs, pay, divorce, terms, future] = await Promise.all([
     getHouseholdPicture(),
     getDebts(),
     getInvestmentSplitTerms(),
@@ -105,6 +107,7 @@ async function DebtSection({ today }: { today: string }) {
     getPayMonths(),
     getDivorce(),
     getSettlementTerms(),
+    getRefinanceFuture(),
   ]);
 
   // New debt, counted the way the full page counts it: what Chris lent
@@ -113,14 +116,31 @@ async function DebtSection({ today }: { today: string }) {
     txs.filter((t) => t.txDate.startsWith(prefix)).reduce((s, t) => s + t.amount, 0) +
     pay.months.filter((p) => p.month.startsWith(prefix)).reduce((s, p) => s + p.difference, 0);
 
-  const joint = picture ? spendingDebt(picture.accounts) : null;
+  // The same three numbers twice: on today's balances, and on the balances
+  // Money App's Refinance & Payoff plan expects once its waves have landed.
+  const totals = (accounts: HouseholdAccount[] | null, jamieDebts: Debt[]): DebtTotals => {
+    const joint = accounts ? spendingDebt(accounts) : null;
+    return {
+      joint: joint?.total ?? null,
+      tdBank: joint?.tdBank ?? 0,
+      carLoans: joint?.carLoans ?? 0,
+      jamie: jamieResponsibleTotal(jamieDebts, splitTerms),
+      secured: accounts ? jamieSecuredDebt(accounts) : null,
+    };
+  };
+  const accounts = picture?.accounts ?? null;
+  const current = totals(accounts, debts);
+  const afterWaves = future
+    ? {
+        date: future.date,
+        ...totals(accounts && householdAfterWaves(accounts, future), debtsAfterWaves(debts, future)),
+      }
+    : null;
 
   return (
     <DebtCard
-      joint={joint?.total ?? null}
-      tdBank={joint?.tdBank ?? 0}
-      carLoans={joint?.carLoans ?? 0}
-      jamie={jamieResponsibleTotal(debts, splitTerms)}
+      current={current}
+      future={afterWaves}
       settlement={terms.total ?? divorce.support.amount * (terms.months ?? SETTLEMENT_MONTHS)}
       thisMonth={newSince(today.slice(0, 7))}
       thisYear={newSince(today.slice(0, 4))}

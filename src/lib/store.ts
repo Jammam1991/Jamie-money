@@ -83,6 +83,7 @@ export async function getDebts(): Promise<Debt[]> {
     minPayment: Number(row.min_payment ?? row.monthly ?? 0),
     debtType: row.debt_type ? String(row.debt_type) : undefined,
     scope: row.scope ? String(row.scope) : undefined,
+    moneyappId: row.moneyapp_debt_id ? String(row.moneyapp_debt_id) : undefined,
   }));
 }
 
