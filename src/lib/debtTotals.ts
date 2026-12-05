@@ -65,3 +65,22 @@ export function spendingDebt(accounts: HouseholdAccount[]): { total: number; tdB
   }
   return { total, tdBank, carLoans };
 }
+
+// ── Jamie secured: every debt in his name ────────────────────────────────────
+// Chris, 2026-12-05: "Jamie Secured. This would show all the debt secured in
+// his name." The accounts the lender would come to Jamie for:
+//   • his own cards and loans (Money App scope "jamie"), his car included —
+//     it's in his name, so it counts here even though the joint total leaves
+//     car loans out;
+//   • joint accounts, which carry both names;
+//   • the gym's debts he personally signed for (secured by "jamie", or by
+//     both of them) — the SBA loan, PACE and the US Bank 9380 card today.
+// Whatever Money App has as signed by Chris alone (the 0860 card, though it
+// carries "(JM)" in its name) isn't his. Read from Money App's own fields, so
+// changing who signed for an account there moves it here.
+
+export function jamieSecuredDebt(accounts: HouseholdAccount[]): number {
+  return accounts
+    .filter((a) => a.scope === "jamie" || a.scope === "joint" || a.securedBy === "jamie" || a.securedBy === "joint")
+    .reduce((s, a) => s + a.balance, 0);
+}

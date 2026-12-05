@@ -50,6 +50,10 @@ export type Debt = {
   // accounts, "jamie"/"joint" for his own. Missing on rows typed in by hand,
   // which is why the Debt page treats only an explicit "business" as business.
   scope?: string;
+  // Money App's id for the account, on rows synced from it. Missing on rows
+  // typed in by hand. Lets a Money App figure for the same account (its
+  // after-the-waves balance, say) find its row here.
+  moneyappId?: string;
 };
 
 // A single recurring bill Jamie owes (rent, phone, etc.).

@@ -58,6 +58,10 @@ export type HouseholdAccount = {
   balance: number;
   apr: number;
   minPayment: number;
+  /** Who personally signed for it, from Money App: "chris", "jamie" or
+   *  "joint". Set on the gym's accounts, where the business owes the money
+   *  but a person's name is on it. Null or missing when nobody is on record. */
+  securedBy?: string | null;
   /** The ceiling, when the bank reports one. Null on loans and unlinked rows. */
   creditLimit: number | null;
   /** How much of that ceiling is still there to draw on. */
@@ -223,6 +227,7 @@ type ExportAccount = {
   minPayment: number;
   // Sent only by a Money App new enough to have them. An older one leaves the
   // fuel-gauge scene empty rather than showing a made-up ceiling.
+  securedBy?: string | null;
   creditLimit?: number | null;
   availableCredit?: number | null;
 };
@@ -352,6 +357,7 @@ async function fetchAccounts(): Promise<{
       balance: Number(a.balance) || 0,
       apr: Number(a.apr) || 0,
       minPayment: Number(a.minPayment) || 0,
+      securedBy: a.securedBy ?? null,
       creditLimit: a.creditLimit != null ? Number(a.creditLimit) : null,
       availableCredit: a.availableCredit != null ? Number(a.availableCredit) : null,
     });
