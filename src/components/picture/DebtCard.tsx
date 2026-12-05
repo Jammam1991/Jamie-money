@@ -13,6 +13,10 @@ import { money } from "@/lib/data";
 // debt secured in his name", and "a toggle (Current vs. Future)" that uses
 // Money App's refinance plan — where things stand once its waves (pay-downs,
 // refinances) have landed (see refinanceFuture).
+// Chris, 2026-12-05: "add the same neg equity toggle to the card" — Money
+// App's "Include Neg Equity" switch on Total Spending Debt. On, the joint total
+// counts the old-car debt rolled into the car loan; off, it goes back with the
+// car loans. Starts on, the way Chris asked the total to read.
 
 type View = "joint" | "jamie" | "secured";
 type When = "current" | "future";
@@ -42,9 +46,13 @@ export default function DebtCard({
 }) {
   const [view, setView] = useState<View>(current.joint === null ? "jamie" : "joint");
   const [when, setWhen] = useState<When>("current");
-  const shown = when === "future" && future ? future : current;
+  const [negEquityOn, setNegEquityOn] = useState(true);
+  const picked = when === "future" && future ? future : current;
+  const shown = negEquityOn ? picked : withoutNegEquity(picked);
+  const now = negEquityOn ? current : withoutNegEquity(current);
   const value = view === "joint" ? shown.joint : view === "secured" ? shown.secured : shown.jamie;
-  const today = view === "joint" ? current.joint : view === "secured" ? current.secured : current.jamie;
+  const today = view === "joint" ? now.joint : view === "secured" ? now.secured : now.jamie;
+  const hasNegEquity = current.negEquity > 0 || (future?.negEquity ?? 0) > 0;
   const isFuture = when === "future" && future !== null;
   const change = isFuture && value !== null && today !== null ? value - today : null;
   const by = future ? `By ${longDate(future.date)}, once the waves in Chris's payoff plan land.` : "";
@@ -100,6 +108,28 @@ export default function DebtCard({
         </div>
       </div>
 
+      {view === "joint" && hasNegEquity && (
+        <div className="mt-3 flex justify-center">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={negEquityOn}
+            onClick={() => setNegEquityOn((v) => !v)}
+            className="flex items-center gap-2 text-[12px] font-medium text-muted"
+          >
+            Include neg equity
+            <span
+              className="relative inline-flex h-4 w-7 items-center rounded-full transition-colors"
+              style={{ background: negEquityOn ? "var(--good)" : "var(--border)" }}
+            >
+              <span
+                className={`inline-block h-3 w-3 rounded-full bg-white shadow transition-transform ${negEquityOn ? "translate-x-3.5" : "translate-x-0.5"}`}
+              />
+            </span>
+          </button>
+        </div>
+      )}
+
       <div className="mt-4 text-center">
         <div className="text-[40px] font-black leading-none tracking-tight tabular-nums">{value === null ? "—" : money(value)}</div>
         {change !== null && Math.round(change) !== 0 && (
@@ -119,6 +149,16 @@ export default function DebtCard({
       </div>
     </div>
   );
+}
+
+// The joint total with the old-car debt handed back to the car loans.
+function withoutNegEquity<T extends DebtTotals>(t: T): T {
+  return {
+    ...t,
+    joint: t.joint === null ? null : t.joint - t.negEquity,
+    carLoans: t.carLoans + t.negEquity,
+    negEquity: 0,
+  };
 }
 
 // "2028-03-31" → "Mar 31, 2028".
