@@ -124,6 +124,7 @@ async function DebtSection({ today }: { today: string }) {
       joint: joint?.total ?? null,
       tdBank: joint?.tdBank ?? 0,
       carLoans: joint?.carLoans ?? 0,
+      negEquity: joint?.negEquity ?? 0,
       jamie: jamieResponsibleTotal(jamieDebts, splitTerms),
       secured: accounts ? jamieSecuredDebt(accounts) : null,
     };
