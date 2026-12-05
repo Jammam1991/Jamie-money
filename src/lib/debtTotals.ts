@@ -30,29 +30,38 @@ export function jamieResponsibleTotal(debts: Debt[], splitTerms: InvestmentSplit
   return totalBalance(personal) + businessTotal + owesChris;
 }
 
-// ── The joint number, without TD Bank ────────────────────────────────────────
-// Chris, 2026-12-05, on the Financial Picture's "Total joint debt": "This
-// should be only our total debt, but not counting TD Bank." Everything Money
-// App holds for the household, the gym's included, less the rental's TD Bank
-// mortgage and its deferred balance.
+// ── The joint number: Money App's "spending debt" ────────────────────────────
+// Chris, 2026-12-05: first "This should be only our total debt, but not
+// counting TD Bank", then "match the spending debt number" — the third total
+// on Money App's All Debt page, which it describes as "excludes TD Bank and
+// car loans". So: every account Money App holds for the household, the gym's
+// included, less the rental's TD Bank mortgage and its deferred balance, and
+// less the car loans.
 //
-// Matched on the start of the name ("TD Bank Mortgage", "TD Bank (Deferred)"),
-// not anywhere in it: Chris's Nordstrom store card is issued by "TD BANK USA"
-// and is ordinary card debt, not the mortgage. Names rather than ids for the
-// same reason as `realScope` in householdPicture: an id changes when an
-// account is re-linked, the name doesn't.
+// Worked out from that description and checked against the live balances
+// (2026-12-05: $876,167 − $313,375 TD Bank − $103,495 car loans = $459,297,
+// Money App's own figure to the dollar), not copied from Money App's code. If
+// the two ever drift apart, Money App's rule is the one to follow.
 //
-// Only this card leaves TD Bank out. The Big Picture page still totals every
+// TD Bank is matched on the start of the name ("TD Bank Mortgage", "TD Bank
+// (Deferred)"), not anywhere in it: Chris's Nordstrom store card is issued by
+// "TD BANK USA" and is ordinary card debt. Car loans are the accounts Money App
+// types as auto loans (US Bank Auto Loan, Chase Auto Account).
+//
+// Only this card uses this number. The Big Picture page still totals every
 // account, since that's the whole story it tells.
 
 const TD_BANK = /^\s*td bank\b/i;
+const isCarLoan = (a: HouseholdAccount) => a.type === "auto_loan";
 
-export function jointDebtWithoutTdBank(accounts: HouseholdAccount[]): { total: number; tdBank: number } {
+export function spendingDebt(accounts: HouseholdAccount[]): { total: number; tdBank: number; carLoans: number } {
   let total = 0;
   let tdBank = 0;
+  let carLoans = 0;
   for (const a of accounts) {
     if (TD_BANK.test(a.name)) tdBank += a.balance;
+    else if (isCarLoan(a)) carLoans += a.balance;
     else total += a.balance;
   }
-  return { total, tdBank };
+  return { total, tdBank, carLoans };
 }
