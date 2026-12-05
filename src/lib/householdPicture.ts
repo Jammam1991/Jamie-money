@@ -66,6 +66,10 @@ export type HouseholdAccount = {
   creditLimit: number | null;
   /** How much of that ceiling is still there to draw on. */
   availableCredit: number | null;
+  /** On a car loan: the old-car debt (negative equity) folded into it at
+   *  trade-in, from Money App's car record. 0 or missing everywhere else, and
+   *  on a Money App too old to send it. */
+  rolledInDebt?: number;
 };
 
 /** One card or line of credit, seen as a fuel gauge rather than a debt. */
@@ -230,6 +234,7 @@ type ExportAccount = {
   securedBy?: string | null;
   creditLimit?: number | null;
   availableCredit?: number | null;
+  rolledInDebt?: number | null;
 };
 
 const SCOPES: Scope[] = ["chris", "jamie", "joint", "lennon", "business"];
@@ -360,6 +365,7 @@ async function fetchAccounts(): Promise<{
       securedBy: a.securedBy ?? null,
       creditLimit: a.creditLimit != null ? Number(a.creditLimit) : null,
       availableCredit: a.availableCredit != null ? Number(a.availableCredit) : null,
+      rolledInDebt: Number(a.rolledInDebt) || 0,
     });
   }
 

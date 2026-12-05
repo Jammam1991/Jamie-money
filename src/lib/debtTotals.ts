@@ -48,22 +48,39 @@ export function jamieResponsibleTotal(debts: Debt[], splitTerms: InvestmentSplit
 // "TD BANK USA" and is ordinary card debt. Car loans are the accounts Money App
 // types as auto loans (US Bank Auto Loan, Chase Auto Account).
 //
+// Chris, 2026-12-05, comparing it with Money App's card with "Include Neg
+// Equity" switched on: "this should also match the negative equity amounts".
+// So the old-car debt rolled into a car loan at trade-in ($17,531 of Tesla
+// inside the Taycan loan) is counted as spending debt, the way that switch
+// counts it — it pays for a car that's gone. The figure comes from Money App's
+// car record (rolledInDebt on the loan), capped at what's still owed on the
+// loan, and it moves out of the "car loans" figure so nothing is counted twice.
+//
 // Only this card uses this number. The Big Picture page still totals every
 // account, since that's the whole story it tells.
 
 const TD_BANK = /^\s*td bank\b/i;
 const isCarLoan = (a: HouseholdAccount) => a.type === "auto_loan";
 
-export function spendingDebt(accounts: HouseholdAccount[]): { total: number; tdBank: number; carLoans: number } {
+export function spendingDebt(accounts: HouseholdAccount[]): {
+  total: number;
+  tdBank: number;
+  carLoans: number;
+  negEquity: number;
+} {
   let total = 0;
   let tdBank = 0;
   let carLoans = 0;
+  let negEquity = 0;
   for (const a of accounts) {
     if (TD_BANK.test(a.name)) tdBank += a.balance;
-    else if (isCarLoan(a)) carLoans += a.balance;
-    else total += a.balance;
+    else if (isCarLoan(a)) {
+      const rolled = Math.max(0, Math.min(a.rolledInDebt ?? 0, a.balance));
+      negEquity += rolled;
+      carLoans += a.balance - rolled;
+    } else total += a.balance;
   }
-  return { total, tdBank, carLoans };
+  return { total: total + negEquity, tdBank, carLoans, negEquity };
 }
 
 // ── Jamie secured: every debt in his name ────────────────────────────────────

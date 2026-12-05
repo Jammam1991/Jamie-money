@@ -20,7 +20,8 @@ type When = "current" | "future";
 export type DebtTotals = {
   joint: number | null; // null when Money App couldn't be reached
   tdBank: number; // what the joint total leaves out
-  carLoans: number;
+  carLoans: number; // less the old-car debt inside them, which joint counts
+  negEquity: number; // old-car debt rolled into a car loan, counted in joint
   jamie: number;
   secured: number | null; // null when Money App couldn't be reached
 };
@@ -50,7 +51,7 @@ export default function DebtCard({
 
   const note =
     view === "joint"
-      ? `${isFuture ? `${by} ` : ""}Everything Chris and Jamie owe together, gym included. Not counted: TD Bank, ${money(shown.tdBank)}; car loans, ${money(shown.carLoans)}`
+      ? `${isFuture ? `${by} ` : ""}Everything Chris and Jamie owe together, gym included${shown.negEquity > 0 ? `, plus ${money(shown.negEquity)} of old-car debt rolled into the car loan` : ""}. Not counted: TD Bank, ${money(shown.tdBank)}; car loans, ${money(shown.carLoans)}`
       : view === "secured"
         ? `${isFuture ? `${by} ` : ""}Everything in Jamie's name: his own cards and loans, his car, and the gym debts he signed for.`
         : `${isFuture ? `${by} ` : ""}Not counted: divorce settlement, ${money(settlement)}`;
