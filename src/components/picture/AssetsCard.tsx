@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Pencil, Plus, Settings } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Settings } from "lucide-react";
 import { money } from "@/lib/data";
 import { saveAssets } from "@/lib/actions";
 import { ASSET_ROWS, type AssetKey, type Assets } from "@/lib/assets";
@@ -16,11 +16,15 @@ import { ASSET_ROWS, type AssetKey, type Assets } from "@/lib/assets";
 // there's no real estate or something." So only assets with a number show.
 // The empty ones wait behind the gear in the corner; picking one opens it
 // ready to type, and clearing a number tucks the row back behind the gear.
+//
+// Chris, 2026-12-05: "When you click it should expand to show details." The
+// card starts as just the total; tapping it opens the rows (and the gear).
 
 export default function AssetsCard({ initial, ira }: { initial: Assets; ira: number | null }) {
   const [values, setValues] = useState<Assets>(initial);
   const [editing, setEditing] = useState<AssetKey | null>(null);
   const [draft, setDraft] = useState("");
+  const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -65,7 +69,7 @@ export default function AssetsCard({ initial, ira }: { initial: Assets; ira: num
 
   return (
     <div className="relative rounded-3xl border border-border bg-card p-5">
-      {hidden.length > 0 && (
+      {open && hidden.length > 0 && (
         <button
           type="button"
           onClick={() => setPicking((p) => !p)}
@@ -77,14 +81,26 @@ export default function AssetsCard({ initial, ira }: { initial: Assets; ira: num
         </button>
       )}
 
-      <div className="text-center">
-        <div className="text-[12px] text-muted">You own</div>
-        <div className="text-[34px] font-black leading-none tracking-tight tabular-nums" style={{ color: "var(--good)" }}>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen((o) => !o);
+          setPicking(false);
+        }}
+        aria-expanded={open}
+        className="block w-full text-center"
+      >
+        <span className="block text-[12px] text-muted">You own</span>
+        <span className="block text-[34px] font-black leading-none tracking-tight tabular-nums" style={{ color: "var(--good)" }}>
           {money(total)}
-        </div>
-      </div>
+        </span>
+        <span className="mt-1.5 flex items-center justify-center gap-1 text-[12px] text-muted">
+          {open ? "Hide details" : "See details"}
+          <ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+        </span>
+      </button>
 
-      {picking && hidden.length > 0 && (
+      {open && picking && hidden.length > 0 && (
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {hidden.map((r) => (
             <button
@@ -101,7 +117,7 @@ export default function AssetsCard({ initial, ira }: { initial: Assets; ira: num
         </div>
       )}
 
-      {anyRows && (
+      {open && anyRows && (
         <ul className="mt-4 divide-y divide-border">
           {shown(jewelry.key) && (
             <Row row={jewelry} value={values[jewelry.key]} editing={editing === jewelry.key} draft={draft} setDraft={setDraft} onEdit={start} onDone={commit} />
