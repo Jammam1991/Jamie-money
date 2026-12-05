@@ -1,9 +1,9 @@
-import Link from "next/link";
-import { Briefcase, ChevronRight, CreditCard, Home as HomeIcon, PiggyBank, type LucideIcon } from "lucide-react";
+import { Briefcase, CreditCard, Home as HomeIcon, PiggyBank } from "lucide-react";
 import ComingSoon from "@/components/ComingSoon";
+import { HeroTile, HubCard, HubGroup, HubHero, HubKeys, HubSheets, SheetBox, SheetRow, type HubCardSpec } from "@/components/hub/Hub";
 import { getDebts, getHomePlan } from "@/lib/store";
 import { getJobApplications } from "@/lib/careerStore";
-import { money } from "@/lib/data";
+import { hubMoney } from "@/lib/hub";
 import { jamiePageState, pageGate } from "@/lib/visibility";
 import type { PageKey } from "@/lib/pages";
 
@@ -11,8 +11,16 @@ export const dynamic = "force-dynamic";
 
 // ── Future Plan ──────────────────────────────────────────────────────────────
 // Where he's headed, in four parts (Chris, 2026-11-07: "sections for 1. Debt
-// Management. 2. Home Buying. 3. IRA. 4. Career"). Each is a door to the page
-// that does the work, with the one number that says where it stands today.
+// Management. 2. Home Buying. 3. IRA. 4. Career"). Each is a coloured card with
+// the one number that says where it stands today; tap it and a panel slides up
+// with the short version, and a door to the page that does the work (Chris,
+// 2026-12-05: Money App's card style and its pop-ups, here too).
+
+const VERDICT: Record<string, string> = {
+  ready: "Ready to buy",
+  almost: "Almost there",
+  not_yet: "Not yet",
+};
 
 export default async function FuturePlanPage() {
   const { comingSoon } = await pageGate("future-plan");
@@ -26,102 +34,165 @@ export default async function FuturePlanPage() {
   ]);
   const live = (key: PageKey) => !removed.includes(key) && !parked.includes(key);
 
-  const personal = debts.filter((d) => d.scope !== "business");
+  const personal = debts.filter((d) => d.scope !== "business").sort((a, b) => b.balance - a.balance);
   const owe = personal.reduce((s, d) => s + d.balance, 0);
   const minimums = personal.reduce((s, d) => s + (d.minPayment || d.monthly || 0), 0);
-  const activeJobs = jobs.filter((j) => j.status !== "Rejected").length;
+  const activeJobs = jobs.filter((j) => j.status !== "Rejected");
   const home = plan.analysis;
+  const top = Math.max(1, ...personal.map((d) => d.balance));
 
-  const sections: {
-    n: number;
-    key: PageKey;
-    href: string;
-    title: string;
-    Icon: LucideIcon;
-    tone: string;
-    stat: string;
-    blurb: string;
-  }[] = [
-    {
-      n: 1,
-      key: "big-picture",
-      href: removed.includes("big-picture") ? "/debt" : "/big-picture",
-      title: "Debt Management",
-      Icon: CreditCard,
-      tone: "#b3261e",
-      stat: owe > 0 ? `${money(owe)} to pay down` : "Debt-free 🎉",
-      blurb: minimums > 0 ? `${money(minimums)} a month in minimums. The plan for getting it to zero.` : "The plan for staying out of debt.",
-    },
-    {
-      n: 2,
-      key: "home-buying",
-      href: "/home-buying",
-      title: "Home Buying",
-      Icon: HomeIcon,
-      tone: "#9a6212",
-      stat: home ? `Homes up to ${money(home.comfortablePrice)}` : "Find homes that fit",
-      blurb: home ? home.headline : "What you can afford, and real homes for sale that fit it.",
-    },
-    {
-      n: 3,
-      key: "retirement",
-      href: "/retirement",
-      title: "IRA",
-      Icon: PiggyBank,
-      tone: "#167a5b",
-      stat: "Retirement savings",
-      blurb: "What goes in, how it grows, and what it's worth at 60.",
-    },
-    {
-      n: 4,
-      key: "career",
-      href: "/career",
-      title: "Career",
-      Icon: Briefcase,
-      tone: "#0e6f8a",
-      stat: activeJobs ? `${activeJobs} job${activeJobs === 1 ? "" : "s"} in play` : "Your next move",
-      blurb: "The paths you're weighing, the jobs you've applied for, and who can help.",
-    },
-  ];
+  const debtCard: HubCardSpec | null =
+    live("big-picture") || live("debt")
+      ? {
+          id: "debt",
+          title: "1 · Debt management",
+          tone: "coral",
+          Icon: CreditCard,
+          value: owe > 0 ? hubMoney(owe) : "Debt-free 🎉",
+          valueTone: owe > 0 ? "neg" : "pos",
+          sub: owe > 0 ? `to pay down · ${hubMoney(minimums)}/mo in minimums` : "The plan for staying out of debt",
+          visual:
+            personal.length > 0
+              ? {
+                  kind: "rows",
+                  rows: personal.slice(0, 3).map((d) => ({ label: d.name, value: hubMoney(d.balance), pct: (d.balance / top) * 100 })),
+                }
+              : undefined,
+          sheetSub: owe > 0 ? `What you owe on cards and loans · ${hubMoney(minimums)} a month in minimums` : "Nothing owed. Keep it that way.",
+          href: removed.includes("big-picture") ? "/debt" : "/big-picture",
+          hrefLabel: "The plan for getting it to zero",
+          detail:
+            personal.length > 0 ? (
+              <SheetBox title="Biggest first">
+                {personal.map((d) => (
+                  <SheetRow
+                    key={d.id}
+                    label={d.name}
+                    note={[d.apr ? `${d.apr}% APR` : null, d.minPayment ? `${hubMoney(d.minPayment)}/mo min` : null].filter(Boolean).join(" · ") || undefined}
+                    value={hubMoney(d.balance)}
+                  />
+                ))}
+              </SheetBox>
+            ) : (
+              <p className="py-6 text-center text-[14px] text-muted">Nothing owed right now. 🎉</p>
+            ),
+        }
+      : null;
+
+  const homeCard: HubCardSpec | null = live("home-buying")
+    ? {
+        id: "home",
+        title: "2 · Home buying",
+        tone: "sun",
+        Icon: HomeIcon,
+        value: home ? `Up to ${hubMoney(home.comfortablePrice)}` : "Find homes",
+        sub: home ? home.headline : "What you can afford, and real homes for sale that fit it",
+        visual: home ? { kind: "meter", pct: home.maxPrice > 0 ? (home.comfortablePrice / home.maxPrice) * 100 : 0, caption: `comfortable, of ${hubMoney(home.maxPrice)} max` } : undefined,
+        href: "/home-buying",
+        hrefLabel: "Open Home Buying",
+        sheetSub: home ? `${VERDICT[home.verdict] ?? ""} · ${home.headline}` : undefined,
+        detail: home ? (
+          <>
+            <SheetBox title="What fits">
+              <SheetRow lead="🏡" label="A comfortable price" value={hubMoney(home.comfortablePrice)} />
+              <SheetRow lead="📈" label="The most a lender would allow" value={hubMoney(home.maxPrice)} />
+              <SheetRow lead="📅" label="Comfortable each month" value={hubMoney(home.comfortableMonthly)} />
+              <SheetRow lead="💸" label="Down payment" value={`${home.downPaymentPct}%`} />
+            </SheetBox>
+            {home.nextSteps.length > 0 && (
+              <SheetBox title="Next steps">
+                {home.nextSteps.slice(0, 4).map((step, i) => (
+                  <SheetRow key={i} lead={<span className="text-[13px] font-bold text-amber-700">{i + 1}</span>} label={<span className="whitespace-normal">{step}</span>} />
+                ))}
+              </SheetBox>
+            )}
+          </>
+        ) : undefined,
+      }
+    : null;
+
+  const iraCard: HubCardSpec | null = live("retirement")
+    ? {
+        id: "ira",
+        title: "3 · IRA",
+        tone: "mint",
+        Icon: PiggyBank,
+        value: "Retirement",
+        sub: "What goes in, how it grows, and what it's worth at 60",
+        href: "/retirement",
+      }
+    : null;
+
+  const careerCard: HubCardSpec | null = live("career")
+    ? {
+        id: "career",
+        title: "4 · Career",
+        tone: "ocean",
+        Icon: Briefcase,
+        value: activeJobs.length ? `${activeJobs.length} in play` : "Your next move",
+        sub: "The paths you're weighing, the jobs you've applied for, and who can help",
+        visual: activeJobs.length ? { kind: "dots", names: activeJobs.slice(0, 4).map((j) => j.companyName) } : undefined,
+        href: "/career",
+        hrefLabel: "Open Career",
+        sheetSub: "The jobs you've got going, and where each one stands.",
+        detail: activeJobs.length ? (
+          <SheetBox>
+            {activeJobs.map((j) => (
+              <SheetRow
+                key={j.id}
+                label={j.companyName}
+                note={[j.roleTitle, j.salary].filter(Boolean).join(" · ")}
+                value={<span className="text-[11px] font-semibold text-muted">{j.status}</span>}
+              />
+            ))}
+          </SheetBox>
+        ) : undefined,
+      }
+    : null;
+
+  const cards = [debtCard, homeCard, iraCard, careerCard].filter((c): c is HubCardSpec => c !== null);
 
   return (
-    <div className="space-y-4">
-      <section
-        className="rounded-3xl p-5 text-white shadow-sm"
-        style={{ background: "linear-gradient(135deg, #12392e 0%, #0e6f8a 60%, #2a9dbb 100%)" }}
-      >
-        <p className="text-[12px] font-medium uppercase tracking-wider text-white/70">Future Plan</p>
-        <h1 className="mt-1 text-[24px] font-semibold leading-tight">Where you&apos;re headed</h1>
-        <p className="mt-2 text-[14px] text-white/85">Four parts. Tap one to work on it.</p>
-      </section>
+    <>
+      <div className="space-y-6">
+        <HubKeys />
+        <HubHero gradient="from-teal-600 via-cyan-700 to-blue-800">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/85">Future Plan</p>
+          <h1 className="mt-1 text-[30px] font-extrabold leading-[1.1] tracking-tight sm:text-4xl">Where you&apos;re headed</h1>
+          <p className="mt-2 text-[15px] font-semibold text-white/95">Four parts. Tap one to see where it stands.</p>
+          <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
+            <HeroTile
+              label="Debt"
+              value={owe > 0 ? hubMoney(owe) : "Free 🎉"}
+              note="to pay down"
+              open={debtCard?.detail ? "debt" : undefined}
+              href={debtCard && !debtCard.detail ? debtCard.href : undefined}
+            />
+            <HeroTile
+              label="Home"
+              value={home ? hubMoney(home.comfortablePrice) : "—"}
+              note={home ? "comfortable" : "not yet"}
+              open={homeCard?.detail ? "home" : undefined}
+              href={homeCard && !homeCard.detail ? homeCard.href : undefined}
+            />
+            <HeroTile
+              label="Jobs"
+              value={String(activeJobs.length)}
+              note="in play"
+              open={careerCard?.detail ? "career" : undefined}
+              href={careerCard && !careerCard.detail ? careerCard.href : undefined}
+            />
+          </div>
+        </HubHero>
 
-      <div className="grid gap-3 md:grid-cols-2">
-        {sections
-          .filter((s) => live(s.key) || (s.key === "big-picture" && live("debt")))
-          .map((s) => (
-            <Link
-              key={s.n}
-              href={s.href}
-              className="group flex items-start gap-4 rounded-3xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]"
-            >
-              <span
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
-                style={{ background: `${s.tone}18`, color: s.tone }}
-              >
-                <s.Icon size={22} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="text-[12px] font-medium text-muted">{s.n}.</span>
-                <span className="block text-[17px] font-semibold leading-tight">{s.title}</span>
-                <span className="mt-1 block text-[15px] font-medium" style={{ color: s.tone }}>
-                  {s.stat}
-                </span>
-                <span className="mt-1 block text-[13px] text-muted">{s.blurb}</span>
-              </span>
-              <ChevronRight size={18} className="mt-1 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
-            </Link>
+        <HubGroup label="The plan" count={cards.length}>
+          {cards.map((c) => (
+            <HubCard key={c.id} c={c} />
           ))}
+        </HubGroup>
       </div>
-    </div>
+
+      <HubSheets cards={cards} />
+    </>
   );
 }

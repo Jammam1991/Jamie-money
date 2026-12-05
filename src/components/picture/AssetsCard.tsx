@@ -68,7 +68,7 @@ export default function AssetsCard({ initial, ira }: { initial: Assets; ira: num
   const anyRows = showIra || ASSET_ROWS.some((r) => shown(r.key));
 
   return (
-    <div className="relative rounded-3xl border border-border bg-card p-5">
+    <div className="relative overflow-hidden rounded-[1.6rem] border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white p-5 shadow-sm">
       {open && hidden.length > 0 && (
         <button
           type="button"

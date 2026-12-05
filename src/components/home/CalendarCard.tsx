@@ -42,7 +42,12 @@ function timeOf(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
 }
 
-function Head({ children }: { children?: React.ReactNode }) {
+function Head({ children, bare = false }: { children?: React.ReactNode; bare?: boolean }) {
+  // Inside a Home pop-up the panel's own header already says "Calendar", so
+  // only the switches are left, on the right.
+  if (bare) {
+    return children ? <div className="flex items-center justify-end gap-3">{children}</div> : null;
+  }
   return (
     <div className="flex items-center gap-3">
       <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "#0e6f8a18", color: "#0e6f8a" }}>
@@ -99,7 +104,16 @@ function sampleEvents(): CalEvent[] {
   ];
 }
 
-export default function CalendarCard({ result, business = null }: { result: CalendarResult; business?: GymEvent[] | null }) {
+export default function CalendarCard({
+  result,
+  business = null,
+  bare = false,
+}: {
+  result: CalendarResult;
+  business?: GymEvent[] | null;
+  /** Drawn inside a Home pop-up: no icon-and-title row of its own. */
+  bare?: boolean;
+}) {
   const [connecting, setConnecting] = useState(false);
   const showBusiness = useShowBusiness();
   const connected = result.state !== "none";
@@ -108,8 +122,8 @@ export default function CalendarCard({ result, business = null }: { result: Cale
   const merged = [...own, ...biz].sort((a, b) => a.start.localeCompare(b.start));
 
   return (
-    <section className="rounded-3xl border border-border bg-card p-5">
-      <Head>
+    <section className={bare ? "rounded-2xl border border-border bg-card p-4" : "rounded-3xl border border-border bg-card p-5"}>
+      <Head bare={bare}>
         {business !== null && !connecting && <BusinessSwitch />}
         {connected && !connecting && (
           <button

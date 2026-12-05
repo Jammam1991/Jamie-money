@@ -10,12 +10,16 @@ import {
   RotateCcw,
   History as HistoryIcon,
   ChevronDown,
+  ChevronRight,
   type LucideIcon,
 } from "lucide-react";
 import { setMenuOrder } from "@/lib/actions";
 import { pageByKey, type PageKey } from "@/lib/pages";
+import { TONES, pageTone } from "@/lib/hub";
 
-type MenuChild = { href: string; label: string; Icon: LucideIcon };
+// `hex` is the page's colour (lib/hub.ts) — its icon square in the menu wears
+// the same colour as its card on Home and its header band.
+type MenuChild = { href: string; label: string; Icon: LucideIcon; hex: string };
 type MenuLink = MenuChild & { isGroup?: boolean; children?: MenuChild[] };
 
 // The slide-out menu. Which rows are on it is decided on the server: Chris
@@ -35,7 +39,7 @@ type MenuLink = MenuChild & { isGroup?: boolean; children?: MenuChild[] };
 function buildLinks(menu: PageKey[], history: PageKey[]): MenuLink[] {
   const row = (key: PageKey): MenuChild | null => {
     const page = pageByKey(key);
-    return page ? { href: page.href, label: page.label, Icon: page.Icon } : null;
+    return page ? { href: page.href, label: page.label, Icon: page.Icon, hex: TONES[pageTone(page.key)].hex } : null;
   };
   const rows: MenuLink[] = menu.map(row).filter((r): r is MenuChild => r !== null);
   const children = history.map(row).filter((r): r is MenuChild => r !== null);
@@ -44,6 +48,7 @@ function buildLinks(menu: PageKey[], history: PageKey[]): MenuLink[] {
       href: "#history",
       label: "History",
       Icon: HistoryIcon,
+      hex: TONES.stone.hex,
       isGroup: true,
       children,
     });
@@ -70,6 +75,18 @@ function moved<T>(list: T[], from: number, to: number): T[] {
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item);
   return next;
+}
+
+// The coloured icon square at the start of every menu row.
+function Chip({ Icon, hex, size = 18 }: { Icon: LucideIcon; hex: string; size?: number }) {
+  return (
+    <span
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+      style={{ background: hex }}
+    >
+      <Icon size={size} strokeWidth={2} />
+    </span>
+  );
 }
 
 export default function Header({
@@ -198,22 +215,28 @@ export default function Header({
   return (
     <>
       <div className="app-header mb-4 flex items-center justify-between">
-        <Link href="/" className="text-[15px] font-semibold tracking-tight">
+        <Link href="/" className="flex items-center gap-2 text-[16px] font-extrabold tracking-tight">
+          <span
+            aria-hidden
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[0.7rem] bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700 text-[15px] font-extrabold text-white shadow-sm"
+          >
+            J
+          </span>
           Jamie&apos;s Money
         </Link>
         <button
           onClick={() => setMenuOpen(!menuOpen)}
-          className="p-2 hover:bg-tint rounded-lg transition-colors"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card shadow-sm transition-colors hover:bg-tint"
           aria-label="Menu"
         >
-          <Menu size={24} />
+          <Menu size={20} />
         </button>
       </div>
 
       {menuOpen && (
         // z-[55]: above BottomNav's z-50, so the scrim also covers (and
         // dims) the bottom tab bar instead of leaving it floating on top.
-        <div className="fixed inset-0 z-[55] bg-black/20" onClick={close} />
+        <div className="menu-scrim fixed inset-0 z-[55] bg-[rgba(36,31,26,0.45)]" onClick={close} />
       )}
 
       {menuOpen && (
@@ -222,11 +245,14 @@ export default function Header({
         // the menu — hiding the last History rows and eating their taps.
         // Sitting above it fixes both.
         <div
-          className="fixed top-0 right-0 z-[60] h-screen w-72 bg-card border-l border-border overflow-y-auto"
+          className="menu-panel fixed top-0 right-0 z-[60] h-screen w-[19rem] max-w-[88vw] overflow-y-auto rounded-l-[1.6rem] border-l border-border bg-bg shadow-2xl"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
-          <div className="flex items-center justify-between p-4 border-b border-border">
-            <span className="text-lg font-medium">Menu</span>
+          <div
+            className="flex items-center justify-between border-b border-border px-4 pb-3"
+            style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}
+          >
+            <span className="text-[20px] font-extrabold tracking-tight">Menu</span>
             <div className="flex items-center gap-1">
               {canReorder && items.length > 1 && (
                 <button
@@ -269,7 +295,7 @@ export default function Header({
                 Nothing in the menu right now.
               </p>
             )}
-            {items.map(({ href, label, Icon, isGroup, children }, i) => {
+            {items.map(({ href, label, Icon, hex, isGroup, children }, i) => {
               const isDragging = dragging === i;
 
               // While reordering, the row is a handle rather than a link — a
@@ -282,7 +308,7 @@ export default function Header({
                     ref={(el) => {
                       rowRefs.current[i] = el;
                     }}
-                    className="flex items-center justify-between rounded-xl border p-3 transition-colors"
+                    className="flex items-center justify-between rounded-2xl border bg-card p-2.5 transition-colors"
                     style={{
                       borderColor: isDragging ? "var(--muted)" : "var(--border)",
                       background: isDragging ? "var(--tint)" : undefined,
@@ -291,8 +317,8 @@ export default function Header({
                     }}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <Icon size={20} className="shrink-0" />
-                      <span className="truncate font-medium">{label}</span>
+                      <Chip Icon={Icon} hex={hex} />
+                      <span className="truncate font-semibold">{label}</span>
                     </div>
                     <button
                       type="button"
@@ -323,11 +349,11 @@ export default function Header({
                       type="button"
                       onClick={() => setHistoryOpen((v) => !v)}
                       aria-expanded={historyOpen}
-                      className="flex w-full items-center justify-between p-3 rounded-xl border border-border hover:bg-tint transition-colors"
+                      className="flex w-full items-center justify-between rounded-2xl border border-border bg-card p-2.5 pr-3 shadow-sm transition-colors hover:bg-tint"
                     >
                       <div className="flex items-center gap-3">
-                        <Icon size={20} />
-                        <span className="font-medium">{label}</span>
+                        <Chip Icon={Icon} hex={hex} />
+                        <span className="font-semibold">{label}</span>
                       </div>
                       <ChevronDown
                         size={18}
@@ -342,13 +368,13 @@ export default function Header({
                             key={c.href}
                             href={c.href}
                             onClick={close}
-                            className="flex items-center justify-between p-3 rounded-xl border border-border hover:bg-tint transition-colors"
+                            className="flex items-center justify-between rounded-2xl border border-border bg-card p-2 pr-3 transition-colors hover:bg-tint"
                           >
                             <div className="flex items-center gap-3">
-                              <c.Icon size={18} />
-                              <span className="font-medium">{c.label}</span>
+                              <Chip Icon={c.Icon} hex={c.hex} size={16} />
+                              <span className="font-semibold">{c.label}</span>
                             </div>
-                            <span className="text-muted">&gt;</span>
+                            <ChevronRight size={16} className="text-faint" />
                           </Link>
                         ))}
                       </div>
@@ -362,13 +388,13 @@ export default function Header({
                   key={href}
                   href={href}
                   onClick={close}
-                  className="flex items-center justify-between p-3 rounded-xl border border-border hover:bg-tint transition-colors"
+                  className="flex items-center justify-between rounded-2xl border border-border bg-card p-2.5 pr-3 shadow-sm transition-colors hover:bg-tint active:scale-[0.99]"
                 >
                   <div className="flex items-center gap-3">
-                    <Icon size={20} />
-                    <span className="font-medium">{label}</span>
+                    <Chip Icon={Icon} hex={hex} />
+                    <span className="font-semibold">{label}</span>
                   </div>
-                  <span className="text-muted">&gt;</span>
+                  <ChevronRight size={16} className="text-faint" />
                 </Link>
               );
             })}

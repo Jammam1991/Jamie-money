@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
+import PageHeader from "./PageHeader";
 
 // A plain white rounded card — the basic building block for every tile.
+// Rounder, with a soft shadow, to sit with the coloured cards on Home.
 export function Card({ children, className = "", style }: { children: ReactNode; className?: string; style?: React.CSSProperties }) {
   return (
-    <div className={`rounded-2xl border border-border bg-card p-4 ${className}`} style={style}>{children}</div>
+    <div className={`rounded-[1.375rem] border border-border bg-card p-4 shadow-sm ${className}`} style={style}>{children}</div>
   );
 }
 
@@ -22,9 +24,10 @@ export function Bar({ pct }: { pct: number }) {
   );
 }
 
-// Page title used at the top of each screen.
+// Page title used at the top of each screen: a coloured band in the page's own
+// colour and icon (see PageHeader).
 export function PageTitle({ children }: { children: ReactNode }) {
-  return <h1 className="mb-4 text-xl font-medium">{children}</h1>;
+  return <PageHeader>{children}</PageHeader>;
 }
 
 // A thermometer gauge that fills up and changes color based on percentage.

@@ -12,7 +12,7 @@ import { Card, PageTitle } from "@/components/ui";
 export default function Loading() {
   return (
     <div>
-      <PageTitle>Debt</PageTitle>
+      <PageTitle>Financial Picture</PageTitle>
       <div className="animate-pulse space-y-3">
         <div
           className="rounded-2xl border p-4"
