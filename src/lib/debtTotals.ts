@@ -16,22 +16,60 @@ import { DEFAULT_SPLIT_PCT, gymShareFigures } from "./monthlyExtras";
 import type { InvestmentSplitTerms } from "./store";
 import type { HouseholdAccount } from "./householdPicture";
 
-export function jamieResponsibleTotal(debts: Debt[], splitTerms: InvestmentSplitTerms): number {
+// Chris, 2026-12-05, on the Debt card: "i want to be able to drill down to
+// see details." So each total below is built from a list of accounts, and the
+// card's breakdown shows those same lists — the groups add up to the big
+// number because they ARE the big number, not a second copy of the math.
+
+/** One account (or one line of math) inside a total. */
+export type DebtItem = { id: string; name: string; balance: number };
+
+export const sumItems = (items: DebtItem[]) => items.reduce((s, i) => s + i.balance, 0);
+
+const itemOf = (d: { id: string; name: string; balance: number }): DebtItem => ({ id: d.id, name: d.name, balance: d.balance });
+
+/** The pieces of Jamie's gym share, so the card can show the math in plain words. */
+export type GymShareMath = {
+  gymLoans: number; // the gym loans in Jamie's name
+  chrisPutIn: number; // what Chris put into the gym, less the deposit coming back
+  splitPct: number;
+  balance: number; // what Jamie owes Chris for the gym
+};
+
+export type JamieResponsibleParts = {
+  own: DebtItem[]; // his own cards and loans
+  gym: DebtItem[]; // gym loans in his name
+  gymShare: GymShareMath;
+  total: number;
+};
+
+export function jamieResponsibleParts(debts: Debt[], splitTerms: InvestmentSplitTerms): JamieResponsibleParts {
   const business = debts.filter((d) => d.scope === "business");
   const personal = debts.filter((d) => d.scope !== "business");
-  return totalBalance(personal) + totalBalance(business) + jamieGymShare(debts, splitTerms);
+  const gymLoans = totalBalance(business);
+  const chrisPutIn = CARRY_CATEGORIES.reduce((s, c) => s + c.balance, 0) - SECURITY_DEPOSIT;
+  const splitPct = splitTerms.splitPct ?? DEFAULT_SPLIT_PCT;
+  const balance = gymShareFigures({
+    businessTotal: gymLoans,
+    dueToChrisTotal: chrisPutIn,
+    splitPct,
+    chrisCarryMonthly: 0,
+  }).balance;
+  return {
+    own: personal.map(itemOf),
+    gym: business.map(itemOf),
+    gymShare: { gymLoans, chrisPutIn, splitPct, balance },
+    total: totalBalance(personal) + gymLoans + balance,
+  };
+}
+
+export function jamieResponsibleTotal(debts: Debt[], splitTerms: InvestmentSplitTerms): number {
+  return jamieResponsibleParts(debts, splitTerms).total;
 }
 
 /** What Jamie owes Chris for his share of the gym, above the gym loans already in his name. */
 export function jamieGymShare(debts: Debt[], splitTerms: InvestmentSplitTerms): number {
-  const businessTotal = totalBalance(debts.filter((d) => d.scope === "business"));
-  const dueToChrisTotal = CARRY_CATEGORIES.reduce((s, c) => s + c.balance, 0) - SECURITY_DEPOSIT;
-  return gymShareFigures({
-    businessTotal,
-    dueToChrisTotal,
-    splitPct: splitTerms.splitPct ?? DEFAULT_SPLIT_PCT,
-    chrisCarryMonthly: 0,
-  }).balance;
+  return jamieResponsibleParts(debts, splitTerms).gymShare.balance;
 }
 
 // ── The joint number: Money App's "spending debt" ────────────────────────────
@@ -66,25 +104,45 @@ export function jamieGymShare(debts: Debt[], splitTerms: InvestmentSplitTerms): 
 const TD_BANK = /^\s*td bank\b/i;
 const isCarLoan = (a: HouseholdAccount) => a.type === "auto_loan";
 
+export type SpendingDebtParts = {
+  personal: DebtItem[]; // counted: the household's own accounts
+  gym: DebtItem[]; // counted: the gym's accounts
+  negEquity: DebtItem[]; // counted: old-car debt rolled into a car loan
+  tdBank: DebtItem[]; // not counted
+  carLoans: DebtItem[]; // not counted: each car loan less the old-car debt inside it
+};
+
+/** The id the old-car debt inside a car loan goes by, beside the loan's own. */
+export const negEquityId = (loanId: string) => `${loanId}~old-car`;
+
+export function spendingDebtParts(accounts: HouseholdAccount[]): SpendingDebtParts {
+  const parts: SpendingDebtParts = { personal: [], gym: [], negEquity: [], tdBank: [], carLoans: [] };
+  for (const a of accounts) {
+    if (TD_BANK.test(a.name)) parts.tdBank.push(itemOf(a));
+    else if (isCarLoan(a)) {
+      const rolled = Math.max(0, Math.min(a.rolledInDebt ?? 0, a.balance));
+      if (rolled > 0) parts.negEquity.push({ id: negEquityId(a.id), name: `Old-car debt inside ${a.name}`, balance: rolled });
+      parts.carLoans.push({ id: a.id, name: a.name, balance: a.balance - rolled });
+    } else if (a.scope === "business") parts.gym.push(itemOf(a));
+    else parts.personal.push(itemOf(a));
+  }
+  return parts;
+}
+
 export function spendingDebt(accounts: HouseholdAccount[]): {
   total: number;
   tdBank: number;
   carLoans: number;
   negEquity: number;
 } {
-  let total = 0;
-  let tdBank = 0;
-  let carLoans = 0;
-  let negEquity = 0;
-  for (const a of accounts) {
-    if (TD_BANK.test(a.name)) tdBank += a.balance;
-    else if (isCarLoan(a)) {
-      const rolled = Math.max(0, Math.min(a.rolledInDebt ?? 0, a.balance));
-      negEquity += rolled;
-      carLoans += a.balance - rolled;
-    } else total += a.balance;
-  }
-  return { total: total + negEquity, tdBank, carLoans, negEquity };
+  const p = spendingDebtParts(accounts);
+  const negEquity = sumItems(p.negEquity);
+  return {
+    total: sumItems(p.personal) + sumItems(p.gym) + negEquity,
+    tdBank: sumItems(p.tdBank),
+    carLoans: sumItems(p.carLoans),
+    negEquity,
+  };
 }
 
 // ── Jamie secured: every debt in his name ────────────────────────────────────
@@ -100,8 +158,23 @@ export function spendingDebt(accounts: HouseholdAccount[]): {
 // carries "(JM)" in its name) isn't his. Read from Money App's own fields, so
 // changing who signed for an account there moves it here.
 
+export type JamieSecuredParts = {
+  own: DebtItem[]; // his own cards and loans, his car included
+  joint: DebtItem[]; // accounts in both names
+  gym: DebtItem[]; // gym debts he signed for
+};
+
+export function jamieSecuredParts(accounts: HouseholdAccount[]): JamieSecuredParts {
+  const parts: JamieSecuredParts = { own: [], joint: [], gym: [] };
+  for (const a of accounts) {
+    if (a.scope === "jamie") parts.own.push(itemOf(a));
+    else if (a.scope === "joint") parts.joint.push(itemOf(a));
+    else if (a.securedBy === "jamie" || a.securedBy === "joint") parts.gym.push(itemOf(a));
+  }
+  return parts;
+}
+
 export function jamieSecuredDebt(accounts: HouseholdAccount[]): number {
-  return accounts
-    .filter((a) => a.scope === "jamie" || a.scope === "joint" || a.securedBy === "jamie" || a.securedBy === "joint")
-    .reduce((s, a) => s + a.balance, 0);
+  const p = jamieSecuredParts(accounts);
+  return sumItems(p.own) + sumItems(p.joint) + sumItems(p.gym);
 }

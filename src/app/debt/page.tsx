@@ -22,7 +22,7 @@ import { getHouseholdPicture, type HouseholdAccount } from "@/lib/householdPictu
 import type { Debt } from "@/lib/data";
 import { getPlanBase } from "@/lib/retirementPlanFeed";
 import { resolveInputs } from "@/lib/retirementPlan";
-import { jamieGymShare, jamieResponsibleTotal, jamieSecuredDebt, spendingDebt } from "@/lib/debtTotals";
+import { jamieResponsibleParts, jamieSecuredDebt, jamieSecuredParts, spendingDebt, spendingDebtParts } from "@/lib/debtTotals";
 import { debtsAfterWaves, getRefinanceFuture, householdAfterWaves } from "@/lib/refinanceFuture";
 import { ficoLabel } from "@/lib/creditReport";
 import { HOME_TZ } from "@/lib/calendar";
@@ -140,14 +140,21 @@ async function DebtSection({ today }: { today: string }) {
   // Money App's Refinance & Payoff plan expects once its waves have landed.
   const totals = (accounts: HouseholdAccount[] | null, jamieDebts: Debt[]): DebtTotals => {
     const joint = accounts ? spendingDebt(accounts) : null;
+    const jamie = jamieResponsibleParts(jamieDebts, splitTerms);
     return {
       joint: joint?.total ?? null,
       tdBank: joint?.tdBank ?? 0,
       carLoans: joint?.carLoans ?? 0,
       negEquity: joint?.negEquity ?? 0,
-      jamie: jamieResponsibleTotal(jamieDebts, splitTerms),
-      gymShare: jamieGymShare(jamieDebts, splitTerms),
+      jamie: jamie.total,
+      gymShare: jamie.gymShare.balance,
       secured: accounts ? jamieSecuredDebt(accounts) : null,
+      // What's inside each number, for the card's "See what's in this".
+      parts: {
+        joint: accounts ? spendingDebtParts(accounts) : null,
+        jamie,
+        secured: accounts ? jamieSecuredParts(accounts) : null,
+      },
     };
   };
   const accounts = picture?.accounts ?? null;
