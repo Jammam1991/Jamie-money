@@ -18,12 +18,10 @@ import {
 } from "@/lib/store";
 import { autoSyncMoneyAppDebts } from "@/lib/moneyapp";
 import { getPayMonths } from "@/lib/gymPay";
-import { getHouseholdPicture, type HouseholdAccount } from "@/lib/householdPicture";
-import type { Debt } from "@/lib/data";
+import { getHouseholdPicture } from "@/lib/householdPicture";
 import { getPlanBase } from "@/lib/retirementPlanFeed";
 import { resolveInputs } from "@/lib/retirementPlan";
 import { jamieResponsibleParts, jamieSecuredDebt, jamieSecuredParts, spendingDebt, spendingDebtParts } from "@/lib/debtTotals";
-import { debtsAfterWaves, getRefinanceFuture, householdAfterWaves } from "@/lib/refinanceFuture";
 import { ficoLabel } from "@/lib/creditReport";
 import { HOME_TZ } from "@/lib/calendar";
 import { pageGate } from "@/lib/visibility";
@@ -119,7 +117,7 @@ function Section({
 // Streams in on its own: the joint total and the gym pay can each take a few
 // seconds, and Assets and Credit shouldn't wait for them.
 async function DebtSection({ today }: { today: string }) {
-  const [{ picture }, debts, splitTerms, txs, pay, divorce, terms, future] = await Promise.all([
+  const [{ picture }, debts, splitTerms, txs, pay, divorce, terms] = await Promise.all([
     getHouseholdPicture(),
     getDebts(),
     getInvestmentSplitTerms(),
@@ -127,7 +125,6 @@ async function DebtSection({ today }: { today: string }) {
     getPayMonths(),
     getDivorce(),
     getSettlementTerms(),
-    getRefinanceFuture(),
   ]);
 
   // New debt, counted the way the full page counts it: what Chris lent
@@ -136,40 +133,30 @@ async function DebtSection({ today }: { today: string }) {
     txs.filter((t) => t.txDate.startsWith(prefix)).reduce((s, t) => s + t.amount, 0) +
     pay.months.filter((p) => p.month.startsWith(prefix)).reduce((s, p) => s + p.difference, 0);
 
-  // The same three numbers twice: on today's balances, and on the balances
-  // Money App's Refinance & Payoff plan expects once its waves have landed.
-  const totals = (accounts: HouseholdAccount[] | null, jamieDebts: Debt[]): DebtTotals => {
-    const joint = accounts ? spendingDebt(accounts) : null;
-    const jamie = jamieResponsibleParts(jamieDebts, splitTerms);
-    return {
-      joint: joint?.total ?? null,
-      tdBank: joint?.tdBank ?? 0,
-      carLoans: joint?.carLoans ?? 0,
-      negEquity: joint?.negEquity ?? 0,
-      jamie: jamie.total,
-      gymShare: jamie.gymShare.balance,
-      secured: accounts ? jamieSecuredDebt(accounts) : null,
-      // What's inside each number, for the card's "See what's in this".
-      parts: {
-        joint: accounts ? spendingDebtParts(accounts) : null,
-        jamie,
-        secured: accounts ? jamieSecuredParts(accounts) : null,
-      },
-    };
-  };
+  // Today's balances only. What Money App's payoff waves would change is on
+  // Future Plan (Chris, 2026-12-05).
   const accounts = picture?.accounts ?? null;
-  const current = totals(accounts, debts);
-  const afterWaves = future
-    ? {
-        date: future.date,
-        ...totals(accounts && householdAfterWaves(accounts, future), debtsAfterWaves(debts, future)),
-      }
-    : null;
+  const joint = accounts ? spendingDebt(accounts) : null;
+  const jamie = jamieResponsibleParts(debts, splitTerms);
+  const current: DebtTotals = {
+    joint: joint?.total ?? null,
+    tdBank: joint?.tdBank ?? 0,
+    carLoans: joint?.carLoans ?? 0,
+    negEquity: joint?.negEquity ?? 0,
+    jamie: jamie.total,
+    gymShare: jamie.gymShare.balance,
+    secured: accounts ? jamieSecuredDebt(accounts) : null,
+    // What's inside each number, for the card's "See what's in this".
+    parts: {
+      joint: accounts ? spendingDebtParts(accounts) : null,
+      jamie,
+      secured: accounts ? jamieSecuredParts(accounts) : null,
+    },
+  };
 
   return (
     <DebtCard
       current={current}
-      future={afterWaves}
       settlement={terms.total ?? divorce.support.amount * (terms.months ?? SETTLEMENT_MONTHS)}
       thisMonth={newSince(today.slice(0, 7))}
       thisYear={newSince(today.slice(0, 4))}
