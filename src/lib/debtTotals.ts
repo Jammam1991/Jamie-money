@@ -19,15 +19,19 @@ import type { HouseholdAccount } from "./householdPicture";
 export function jamieResponsibleTotal(debts: Debt[], splitTerms: InvestmentSplitTerms): number {
   const business = debts.filter((d) => d.scope === "business");
   const personal = debts.filter((d) => d.scope !== "business");
-  const businessTotal = totalBalance(business);
+  return totalBalance(personal) + totalBalance(business) + jamieGymShare(debts, splitTerms);
+}
+
+/** What Jamie owes Chris for his share of the gym, above the gym loans already in his name. */
+export function jamieGymShare(debts: Debt[], splitTerms: InvestmentSplitTerms): number {
+  const businessTotal = totalBalance(debts.filter((d) => d.scope === "business"));
   const dueToChrisTotal = CARRY_CATEGORIES.reduce((s, c) => s + c.balance, 0) - SECURITY_DEPOSIT;
-  const { balance: owesChris } = gymShareFigures({
+  return gymShareFigures({
     businessTotal,
     dueToChrisTotal,
     splitPct: splitTerms.splitPct ?? DEFAULT_SPLIT_PCT,
     chrisCarryMonthly: 0,
-  });
-  return totalBalance(personal) + businessTotal + owesChris;
+  }).balance;
 }
 
 // ── The joint number: Money App's "spending debt" ────────────────────────────
