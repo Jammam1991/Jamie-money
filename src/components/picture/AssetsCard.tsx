@@ -19,8 +19,21 @@ import { ASSET_ROWS, type AssetKey, type Assets } from "@/lib/assets";
 //
 // Chris, 2026-12-05: "When you click it should expand to show details." The
 // card starts as just the total; tapping it opens the rows (and the gear).
+//
+// Chris, 2026-12-05: the IRA row shows what it's worth now and, big, what it
+// grows to by 65 — "show 30,000 now… in 65 years… put the big amount more
+// pronounced".
 
-export default function AssetsCard({ initial, ira }: { initial: Assets; ira: number | null }) {
+export default function AssetsCard({
+  initial,
+  ira,
+  iraLater,
+}: {
+  initial: Assets;
+  ira: number | null;
+  /** The IRA grown to `age` at `returnPct` a year, nothing added. Null when there's no plan. */
+  iraLater: { age: number; value: number; returnPct: number } | null;
+}) {
   const [values, setValues] = useState<Assets>(initial);
   const [editing, setEditing] = useState<AssetKey | null>(null);
   const [draft, setDraft] = useState("");
@@ -123,18 +136,37 @@ export default function AssetsCard({ initial, ira }: { initial: Assets; ira: num
             <Row row={jewelry} value={values[jewelry.key]} editing={editing === jewelry.key} draft={draft} setDraft={setDraft} onEdit={start} onDone={commit} />
           )}
           {showIra && (
-            <li className="flex items-center gap-3 py-3">
-              <span className="text-[20px]" aria-hidden="true">🏦</span>
-              <Link href="/retirement" className="min-w-0 flex-1 hover:underline">
-                <span className="flex items-center gap-1.5 text-[15px] font-medium">
-                  IRA
-                  <span className="rounded-full px-1.5 text-[10px] font-semibold uppercase" style={{ color: "var(--warn)", background: "var(--warn-bg)" }}>
-                    Future
+            <li className="py-3">
+              <Link href="/retirement" className="flex items-center gap-3 hover:[&_.ira-name]:underline">
+                <span className="text-[20px]" aria-hidden="true">🏦</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 text-[15px] font-medium">
+                    <span className="ira-name">IRA</span>
+                    <span className="rounded-full px-1.5 text-[10px] font-semibold uppercase" style={{ color: "var(--warn)", background: "var(--warn-bg)" }}>
+                      Future
+                    </span>
                   </span>
+                  <span className="block truncate text-[12px] text-muted">From Chris&apos;s 401k, not counted yet</span>
                 </span>
-                <span className="block truncate text-[12px] text-muted">From Chris&apos;s 401k, not counted yet</span>
+                {!iraLater && <span className="text-[16px] font-semibold tabular-nums text-muted">{money(ira)}</span>}
               </Link>
-              <span className="text-[16px] font-semibold tabular-nums text-muted">{money(ira)}</span>
+              {iraLater && (
+                <div className="mt-2.5 grid grid-cols-[auto_1fr] items-end gap-3 rounded-2xl border border-emerald-200/70 bg-white/70 px-4 py-3">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-muted">Now</div>
+                    <div className="text-[17px] font-semibold tabular-nums text-muted">{money(ira)}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">At {iraLater.age}</div>
+                    <div className="text-[30px] font-black leading-none tracking-tight tabular-nums" style={{ color: "var(--good)" }}>
+                      {money(iraLater.value)}
+                    </div>
+                  </div>
+                  <p className="col-span-2 text-[11px] text-muted">
+                    Growing {iraLater.returnPct}% a year with nothing added — the Retirement plan&apos;s guess.
+                  </p>
+                </div>
+              )}
             </li>
           )}
           {rest
