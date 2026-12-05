@@ -1,13 +1,20 @@
+import { Suspense } from "react";
 import { Briefcase, CreditCard, Home as HomeIcon, PiggyBank } from "lucide-react";
 import ComingSoon from "@/components/ComingSoon";
 import { HeroTile, HubCard, HubGroup, HubHero, HubKeys, HubSheets, SheetBox, SheetRow, type HubCardSpec } from "@/components/hub/Hub";
-import { getDebts, getHomePlan } from "@/lib/store";
+import WavePlanner from "@/components/picture/WavePlanner";
+import { getDebts, getHomePlan, getInvestmentSplitTerms } from "@/lib/store";
+import { getHouseholdPicture } from "@/lib/householdPicture";
+import { getRefinanceFuture } from "@/lib/refinanceFuture";
+import type { Debt } from "@/lib/data";
 import { getJobApplications } from "@/lib/careerStore";
 import { hubMoney } from "@/lib/hub";
 import { jamiePageState, pageGate } from "@/lib/visibility";
 import type { PageKey } from "@/lib/pages";
 
 export const dynamic = "force-dynamic";
+// The payoff waves wait on Money App and the gym dashboard (see WavePlan).
+export const maxDuration = 30;
 
 // ── Future Plan ──────────────────────────────────────────────────────────────
 // Where he's headed, in four parts (Chris, 2026-11-07: "sections for 1. Debt
@@ -15,6 +22,10 @@ export const dynamic = "force-dynamic";
 // the one number that says where it stands today; tap it and a panel slides up
 // with the short version, and a door to the page that does the work (Chris,
 // 2026-12-05: Money App's card style and its pop-ups, here too).
+//
+// Debt management is where the future lives: today's debt, and every wave in
+// Chris's payoff plan with a switch, so Jamie can see what each one changes
+// (Chris, 2026-12-05). Financial Picture shows only where things stand today.
 
 const VERDICT: Record<string, string> = {
   ready: "Ready to buy",
@@ -36,7 +47,6 @@ export default async function FuturePlanPage() {
 
   const personal = debts.filter((d) => d.scope !== "business").sort((a, b) => b.balance - a.balance);
   const owe = personal.reduce((s, d) => s + d.balance, 0);
-  const minimums = personal.reduce((s, d) => s + (d.minPayment || d.monthly || 0), 0);
   const activeJobs = jobs.filter((j) => j.status !== "Rejected");
   const home = plan.analysis;
   const top = Math.max(1, ...personal.map((d) => d.balance));
@@ -50,7 +60,7 @@ export default async function FuturePlanPage() {
           Icon: CreditCard,
           value: owe > 0 ? hubMoney(owe) : "Debt-free 🎉",
           valueTone: owe > 0 ? "neg" : "pos",
-          sub: owe > 0 ? `to pay down · ${hubMoney(minimums)}/mo in minimums` : "The plan for staying out of debt",
+          sub: owe > 0 ? "to pay down · tap to try the payoff waves" : "Tap to try the payoff waves in Chris's plan",
           visual:
             personal.length > 0
               ? {
@@ -58,24 +68,29 @@ export default async function FuturePlanPage() {
                   rows: personal.slice(0, 3).map((d) => ({ label: d.name, value: hubMoney(d.balance), pct: (d.balance / top) * 100 })),
                 }
               : undefined,
-          sheetSub: owe > 0 ? `What you owe on cards and loans · ${hubMoney(minimums)} a month in minimums` : "Nothing owed. Keep it that way.",
+          sheetValue: "Payoff waves",
+          sheetSub: "Where the debt stands today, and what each wave in Chris's payoff plan changes. Switch them on and off.",
           href: removed.includes("big-picture") ? "/debt" : "/big-picture",
           hrefLabel: "The plan for getting it to zero",
-          detail:
-            personal.length > 0 ? (
-              <SheetBox title="Biggest first">
-                {personal.map((d) => (
-                  <SheetRow
-                    key={d.id}
-                    label={d.name}
-                    note={[d.apr ? `${d.apr}% APR` : null, d.minPayment ? `${hubMoney(d.minPayment)}/mo min` : null].filter(Boolean).join(" · ") || undefined}
-                    value={hubMoney(d.balance)}
-                  />
-                ))}
-              </SheetBox>
-            ) : (
-              <p className="py-6 text-center text-[14px] text-muted">Nothing owed right now. 🎉</p>
-            ),
+          detail: (
+            <>
+              <Suspense fallback={<p className="py-10 text-center text-[14px] text-muted"><span className="animate-pulse">Loading the payoff waves…</span></p>}>
+                <WavePlan debts={debts} />
+              </Suspense>
+              {personal.length > 0 && (
+                <SheetBox title="Your cards and loans today">
+                  {personal.map((d) => (
+                    <SheetRow
+                      key={d.id}
+                      label={d.name}
+                      note={[d.apr ? `${d.apr}% APR` : null, d.minPayment ? `${hubMoney(d.minPayment)}/mo min` : null].filter(Boolean).join(" · ") || undefined}
+                      value={hubMoney(d.balance)}
+                    />
+                  ))}
+                </SheetBox>
+              )}
+            </>
+          ),
         }
       : null;
 
@@ -194,5 +209,25 @@ export default async function FuturePlanPage() {
 
       <HubSheets cards={cards} />
     </>
+  );
+}
+
+// Streams in on its own: the household's accounts come from Money App and the
+// gym dashboard, which can take a few seconds, and the rest of the page
+// shouldn't wait for them.
+async function WavePlan({ debts }: { debts: Debt[] }) {
+  const [{ picture }, future, splitTerms] = await Promise.all([
+    getHouseholdPicture(),
+    getRefinanceFuture(),
+    getInvestmentSplitTerms(),
+  ]);
+  return (
+    <WavePlanner
+      accounts={picture?.accounts ?? null}
+      debts={debts}
+      splitTerms={splitTerms}
+      waves={future?.waves ?? []}
+      detailed={future?.detailed ?? true}
+    />
   );
 }

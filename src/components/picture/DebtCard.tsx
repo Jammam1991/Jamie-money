@@ -11,16 +11,16 @@ import { settlementBeyondGymShare } from "@/lib/monthlyExtras";
 // Chris, 2026-12-05: the joint total is Money App's "spending debt", which
 // leaves out TD Bank and the car loans (see debtTotals). Then: "make another
 // section next to Jamie responsible, Jamie Secured. This would show all the
-// debt secured in his name", and "a toggle (Current vs. Future)" that uses
-// Money App's refinance plan — where things stand once its waves (pay-downs,
-// refinances) have landed (see refinanceFuture).
+// debt secured in his name". A Current/Future switch for Money App's payoff
+// waves sat here briefly, until: "the current plan should not have the Future
+// toggles. It should only show what is the current situation" — the waves
+// moved to Future Plan, one switch each (see WavePlanner).
 // Chris, 2026-12-05: "add the same neg equity toggle to the card" — Money
 // App's "Include Neg Equity" switch on Total Spending Debt. On, the joint total
 // counts the old-car debt rolled into the car loan; off, it goes back with the
 // car loans. Starts on, the way Chris asked the total to read.
 
 type View = "joint" | "jamie" | "secured";
-type When = "current" | "future";
 
 export type DebtTotals = {
   joint: number | null; // null when Money App couldn't be reached
@@ -34,37 +34,27 @@ export type DebtTotals = {
 
 export default function DebtCard({
   current,
-  future,
   settlement,
   thisMonth,
   thisYear,
 }: {
   current: DebtTotals;
-  /** Null when there's no plan with waves still to come, or Money App is down. */
-  future: (DebtTotals & { date: string }) | null;
   settlement: number;
   thisMonth: number;
   thisYear: number;
 }) {
   const [view, setView] = useState<View>(current.joint === null ? "jamie" : "joint");
-  const [when, setWhen] = useState<When>("current");
   const [negEquityOn, setNegEquityOn] = useState(true);
-  const picked = when === "future" && future ? future : current;
-  const shown = negEquityOn ? picked : withoutNegEquity(picked);
-  const now = negEquityOn ? current : withoutNegEquity(current);
+  const shown = negEquityOn ? current : withoutNegEquity(current);
   const value = view === "joint" ? shown.joint : view === "secured" ? shown.secured : shown.jamie;
-  const today = view === "joint" ? now.joint : view === "secured" ? now.secured : now.jamie;
-  const hasNegEquity = current.negEquity > 0 || (future?.negEquity ?? 0) > 0;
-  const isFuture = when === "future" && future !== null;
-  const change = isFuture && value !== null && today !== null ? value - today : null;
-  const by = future ? `By ${longDate(future.date)}, once the waves in Chris's payoff plan land.` : "";
+  const hasNegEquity = current.negEquity > 0;
 
   const note =
     view === "joint"
-      ? `${isFuture ? `${by} ` : ""}Everything Chris and Jamie owe together, gym included${shown.negEquity > 0 ? `, plus ${money(shown.negEquity)} of old-car debt rolled into the car loan` : ""}. Not counted: TD Bank, ${money(shown.tdBank)}; car loans, ${money(shown.carLoans)}`
+      ? `Everything Chris and Jamie owe together, gym included${shown.negEquity > 0 ? `, plus ${money(shown.negEquity)} of old-car debt rolled into the car loan` : ""}. Not counted: TD Bank, ${money(shown.tdBank)}; car loans, ${money(shown.carLoans)}`
       : view === "secured"
-        ? `${isFuture ? `${by} ` : ""}Everything in Jamie's name: his own cards and loans, his car, and the gym debts he signed for.`
-        : `${isFuture ? `${by} ` : ""}${settlementNote(settlement, shown.gymShare)}`;
+        ? `Everything in Jamie's name: his own cards and loans, his car, and the gym debts he signed for.`
+        : settlementNote(settlement, shown.gymShare);
 
   return (
     <div className="rounded-[1.6rem] border border-rose-200/80 bg-gradient-to-br from-rose-50 to-white p-5 shadow-sm">
@@ -86,28 +76,6 @@ export default function DebtCard({
             {label}
           </button>
         ))}
-      </div>
-
-      <div className="mt-3 flex justify-center">
-        <div className="inline-grid grid-cols-2 gap-1 rounded-full bg-tint p-1 text-[12px] font-medium">
-          {(
-            [
-              ["current", "Current"],
-              ["future", "Future"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setWhen(key)}
-              disabled={key === "future" && future === null}
-              title={key === "future" && future === null ? "No payoff plan with waves still to come" : undefined}
-              className={`rounded-full px-4 py-1 transition-colors disabled:opacity-40 ${when === key ? "bg-card shadow-sm" : "text-muted"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {view === "joint" && hasNegEquity && (
@@ -134,14 +102,6 @@ export default function DebtCard({
 
       <div className="mt-4 text-center">
         <div className="text-[40px] font-black leading-none tracking-tight tabular-nums">{value === null ? "—" : money(value)}</div>
-        {change !== null && Math.round(change) !== 0 && (
-          <div
-            className="mt-1 text-[13px] font-semibold tabular-nums"
-            style={{ color: change < 0 ? "var(--good)" : "var(--neg)" }}
-          >
-            {money(Math.abs(change))} {change < 0 ? "less" : "more"} than today
-          </div>
-        )}
         <p className="mt-2 text-[12px] text-muted">{note}</p>
       </div>
 
@@ -167,23 +127,13 @@ function settlementNote(settlement: number, gymShare: number): string {
 }
 
 // The joint total with the old-car debt handed back to the car loans.
-function withoutNegEquity<T extends DebtTotals>(t: T): T {
+function withoutNegEquity(t: DebtTotals): DebtTotals {
   return {
     ...t,
     joint: t.joint === null ? null : t.joint - t.negEquity,
     carLoans: t.carLoans + t.negEquity,
     negEquity: 0,
   };
-}
-
-// "2028-03-31" → "Mar 31, 2028".
-function longDate(iso: string): string {
-  return new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 }
 
 // Red when the pile grew, green when more went back than went out.
