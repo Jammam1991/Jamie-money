@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { Debt } from "@/lib/data";
 import type { HouseholdAccount } from "@/lib/householdPicture";
 import type { InvestmentSplitTerms } from "@/lib/store";
@@ -13,7 +14,9 @@ import { hubMoney } from "@/lib/hub";
 // then each wave (Pay off jewelry, pay off xx, etc) and he can toggle each one
 // to reflect what the changes will be"). Today's debt on the left, the debt
 // with the waves that are on at the right, and every wave in Chris's Money App
-// payoff plan with a switch and what it pays. The math is in waveMath.
+// payoff plan with a switch, and what it pays one tap away (Chris,
+// 2026-12-05: "have it just expand if I want to see what it's paying off").
+// The math is in waveMath.
 
 type View = keyof WaveTotals;
 
@@ -40,6 +43,7 @@ export default function WavePlanner({
 }) {
   const [view, setView] = useState<View>(accounts ? "joint" : "jamie");
   const [off, setOff] = useState<Set<string>>(() => new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
   const today = useMemo(() => totalsWith(accounts, debts, splitTerms, []), [accounts, debts, splitTerms]);
   // What each wave does on its own, for the figure beside its switch.
@@ -62,13 +66,14 @@ export default function WavePlanner({
   const then = after[view];
   const change = now !== null && then !== null ? then - now : null;
   const last = on.at(-1);
-  const toggle = (id: string) =>
-    setOff((prev) => {
+  const flip = (set: (f: (prev: Set<string>) => Set<string>) => void, id: string) =>
+    set((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  const toggle = (id: string) => flip(setOff, id);
 
   return (
     <div className="space-y-4">
@@ -138,70 +143,93 @@ export default function WavePlanner({
               const isOn = !off.has(w.id);
               const own = alone.get(w.id)?.[view];
               const effect = own != null && now !== null ? own - now : null;
+              const isOpen = expanded.has(w.id);
+              const count = w.payments.length;
+              const dim = isOn ? "" : "opacity-50";
               return (
-                <button
-                  key={w.id}
-                  type="button"
-                  role="switch"
-                  aria-checked={isOn}
-                  disabled={!detailed}
-                  onClick={() => toggle(w.id)}
-                  className="flex w-full items-start gap-3 border-b border-border px-3.5 py-3 text-left transition-colors last:border-b-0 hover:bg-tint disabled:hover:bg-transparent"
-                >
-                  <span className="pt-0.5 text-[18px]" aria-hidden>
-                    {waveEmoji(w)}
-                  </span>
-                  <span className={`min-w-0 flex-1 transition-opacity ${isOn ? "" : "opacity-50"}`}>
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-[14px] font-semibold">{w.label}</span>
-                      {detailed && effect !== null && (
-                        <span
-                          className="shrink-0 text-[13px] font-bold tabular-nums"
-                          style={{ color: Math.round(effect) === 0 ? "var(--muted)" : effect < 0 ? "var(--good)" : "var(--neg)" }}
-                        >
-                          {Math.round(effect) === 0 ? "No change" : hubMoney(effect, { signed: true })}
-                        </span>
-                      )}
+                <div key={w.id} className="border-b border-border last:border-b-0">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isOn}
+                    disabled={!detailed}
+                    onClick={() => toggle(w.id)}
+                    className="flex w-full items-start gap-3 px-3.5 pb-1.5 pt-3 text-left transition-colors hover:bg-tint disabled:hover:bg-transparent"
+                  >
+                    <span className="w-6 shrink-0 pt-0.5 text-center text-[18px]" aria-hidden>
+                      {waveEmoji(w)}
                     </span>
-                    <span className="block text-[12px] text-muted">
-                      {longDate(w.date)}
-                      {w.amount > 0 ? ` · ${hubMoney(w.amount)}` : ""}
-                    </span>
-                    {w.loan && (
-                      <span className="mt-1 block text-[12px] text-muted">
-                        New loan: {w.loan.name}, {hubMoney(w.loan.amount)}
-                      </span>
-                    )}
-                    {w.payments.length > 0 && (
-                      <span className="mt-1.5 flex flex-wrap gap-1">
-                        {w.payments.map((p, i) => (
-                          <span key={i} className="rounded-full bg-tint px-2 py-0.5 text-[11px] font-medium text-text">
-                            {names.get(p.debtId) ?? "A debt"} ·{" "}
-                            {p.toDebtId
-                              ? `${hubMoney(p.amount)} moved to ${names.get(p.toDebtId) ?? "another debt"}`
-                              : p.full
-                                ? "paid off"
-                                : `−${hubMoney(p.amount)}`}
+                    <span className={`min-w-0 flex-1 transition-opacity ${dim}`}>
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-[14px] font-semibold">{w.label}</span>
+                        {detailed && effect !== null && (
+                          <span
+                            className="shrink-0 text-[13px] font-bold tabular-nums"
+                            style={{ color: Math.round(effect) === 0 ? "var(--muted)" : effect < 0 ? "var(--good)" : "var(--neg)" }}
+                          >
+                            {Math.round(effect) === 0 ? "No change" : hubMoney(effect, { signed: true })}
                           </span>
-                        ))}
+                        )}
+                      </span>
+                      <span className="block text-[12px] text-muted">
+                        {longDate(w.date)}
+                        {w.amount > 0 ? ` · ${hubMoney(w.amount)}` : ""}
+                      </span>
+                    </span>
+                    {detailed && (
+                      <span
+                        aria-hidden
+                        className="relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                        style={{ background: isOn ? "var(--good)" : "var(--border)" }}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${isOn ? "translate-x-[18px]" : "translate-x-0.5"}`}
+                        />
                       </span>
                     )}
-                    {detailed && w.payments.length === 0 && !w.loan && (
-                      <span className="mt-1 block text-[12px] text-faint">Nothing assigned to it yet</span>
-                    )}
-                  </span>
-                  {detailed && (
-                    <span
-                      aria-hidden
-                      className="relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
-                      style={{ background: isOn ? "var(--good)" : "var(--border)" }}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${isOn ? "translate-x-[18px]" : "translate-x-0.5"}`}
-                      />
-                    </span>
-                  )}
-                </button>
+                  </button>
+
+                  <div className={`pb-3 pl-[3.125rem] pr-3.5 transition-opacity ${dim}`}>
+                    {count > 0 || w.loan ? (
+                      <>
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => flip(setExpanded, w.id)}
+                          className="-ml-1 flex items-center gap-1 rounded-full px-1 py-0.5 text-[12px] font-semibold text-rose-700 hover:bg-rose-50"
+                        >
+                          {count > 0 ? `What it pays · ${count} ${count === 1 ? "debt" : "debts"}` : "What it does"}
+                          <ChevronDown size={14} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                        </button>
+                        {isOpen && (
+                          <div className="mt-1.5">
+                            {w.loan && (
+                              <p className="mb-1 text-[12px] text-muted">
+                                New loan: {w.loan.name}, {hubMoney(w.loan.amount)}
+                              </p>
+                            )}
+                            {count > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {w.payments.map((p, i) => (
+                                  <span key={i} className="rounded-full bg-tint px-2 py-0.5 text-[11px] font-medium text-text">
+                                    {names.get(p.debtId) ?? "A debt"} ·{" "}
+                                    {p.toDebtId
+                                      ? `${hubMoney(p.amount)} moved to ${names.get(p.toDebtId) ?? "another debt"}`
+                                      : p.full
+                                        ? "paid off"
+                                        : `−${hubMoney(p.amount)}`}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </>
+                    ) : detailed ? (
+                      <p className="text-[12px] text-faint">Nothing assigned to it yet</p>
+                    ) : null}
+                  </div>
+                </div>
               );
             })}
           </div>
