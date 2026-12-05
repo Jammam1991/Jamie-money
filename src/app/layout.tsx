@@ -4,6 +4,7 @@ import "./globals.css";
 import BottomNav from "@/components/BottomNav";
 import TopNav from "@/components/TopNav";
 import Header from "@/components/Header";
+import NavTracker from "@/components/NavTracker";
 import AdminBar from "@/components/AdminBar";
 import UpdateNotice from "@/components/UpdateNotice";
 import { getRole, isViewingAsJamie } from "@/lib/auth";
@@ -122,6 +123,7 @@ export default async function RootLayout({
           {children}
         </main>
         <BottomNav tabs={nav.nav} />
+        <NavTracker tabs={nav.nav} />
       </body>
     </html>
   );
