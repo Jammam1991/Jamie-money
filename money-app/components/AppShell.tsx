@@ -639,7 +639,7 @@ const SETTINGS_MENU: { label: string; href: string; icon: React.ReactNode }[] = 
   },
 ];
 
-// CM avatar — hover or click opens a dropdown with Quick Links + Settings
+// JM avatar — hover or click opens a dropdown with Quick Links + Settings
 function UserMenu({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -684,7 +684,7 @@ function UserMenu({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) 
         aria-label="Account settings"
         className="w-8 h-8 rounded-full bg-green-600 hover:bg-green-500 transition-colors flex items-center justify-center text-white font-bold text-xs ring-2 ring-border"
       >
-        CM
+        JM
       </Link>
 
       {open && (
