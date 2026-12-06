@@ -9,6 +9,7 @@ import {
   type Resume,
   type SourceKind,
 } from "./career";
+import { CAREER_PLAN_KEY, EMPTY_PLAN, cleanPlan, type CareerPlan } from "./careerPlan";
 
 // ── Career readers ───────────────────────────────────────────────────────────
 // Server-side only (this pulls in the Supabase client). The shapes and the
@@ -112,4 +113,18 @@ export async function getNetworkSources(): Promise<NetworkSource[]> {
     nextStep: row.next_step ?? null,
     notes: row.notes ?? null,
   }));
+}
+
+/** Jamie's priorities, ticks and logged hours (careerPlan.ts). Nothing saved
+ *  yet — or the row unreadable — reads as a fresh plan. */
+export async function getCareerPlan(): Promise<CareerPlan> {
+  const c = client();
+  if (!c) return EMPTY_PLAN;
+  const { data, error } = await c.from("settings").select("value").eq("key", CAREER_PLAN_KEY).maybeSingle();
+  if (error || !data?.value) return EMPTY_PLAN;
+  try {
+    return cleanPlan(JSON.parse(String(data.value)));
+  } catch {
+    return EMPTY_PLAN;
+  }
 }
