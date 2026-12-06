@@ -20,7 +20,7 @@ import { autoSyncMoneyAppDebts } from "@/lib/moneyapp";
 import { getPayMonths } from "@/lib/gymPay";
 import { getHouseholdPicture } from "@/lib/householdPicture";
 import { getPlanBase } from "@/lib/retirementPlanFeed";
-import { resolveInputs } from "@/lib/retirementPlan";
+import { resolveInputs, runPlan } from "@/lib/retirementPlan";
 import { jamieResponsibleParts, jamieSecuredDebt, jamieSecuredParts, spendingDebt, spendingDebtParts } from "@/lib/debtTotals";
 import { ficoLabel } from "@/lib/creditReport";
 import { HOME_TZ } from "@/lib/calendar";
@@ -38,6 +38,8 @@ export const maxDuration = 30;
 
 // The settlement's default length when Admin hasn't set one — same as Home.
 const SETTLEMENT_MONTHS = 60;
+// The age the Assets card shows the IRA grown to.
+const IRA_AGE = 65;
 
 function todayInPacific(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: HOME_TZ }).format(new Date());
@@ -53,7 +55,16 @@ export default async function FinancialPicturePage() {
 
   const today = todayInPacific();
   const [assets, plan, ficoHistory] = await Promise.all([getAssets(), getPlanBase(), getFicoHistory()]);
-  const ira = plan.base ? resolveInputs(plan.base.settings, plan.base.live, today).fromChris : null;
+  const iraInputs = plan.base ? resolveInputs(plan.base.settings, plan.base.live, today) : null;
+  const ira = iraInputs?.fromChris ?? null;
+  // What that IRA grows to by 65, at the Retirement plan's growth guess, with
+  // nothing added (Chris, 2026-12-05: "show 30,000 now… in 65 years… put the
+  // big amount more pronounced").
+  const grown = iraInputs && ira && ira > 0 ? runPlan({ ...iraInputs, retireAge: IRA_AGE }, today) : null;
+  const iraLater =
+    iraInputs && grown && grown.ageNow < IRA_AGE
+      ? { age: IRA_AGE, value: grown.fromChrisAtRetire, returnPct: iraInputs.returnPct }
+      : null;
 
   return (
     <div>
@@ -66,7 +77,7 @@ export default async function FinancialPicturePage() {
         </Section>
 
         <Section n={2} title="Assets" Icon={Wallet} chip="bg-emerald-500" label="text-emerald-700">
-          <AssetsCard initial={assets} ira={ira} />
+          <AssetsCard initial={assets} ira={ira} iraLater={iraLater} />
         </Section>
 
         <Section n={3} title="Credit" Icon={Gauge} chip="bg-teal-500" label="text-teal-700">
