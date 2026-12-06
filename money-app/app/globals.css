@@ -1,0 +1,568 @@
+@import "tailwindcss";
+
+:root {
+  /* Light surfaces now. Without this, native controls (date pickers, the
+     mm/dd/yyyy placeholder, scrollbars) keep rendering in dark chrome on top
+     of a cream page. */
+  color-scheme: light;
+
+  /* ── "Calm" ──
+     Warm paper page, white cards, deep green. Variable NAMES are unchanged so
+     the ~450 files already styling themselves through bg-card / border-border
+     / text-muted convert with no edits. */
+
+  --background-base: #f6f2ec;  /* warm paper */
+  --background: #f6f2ec;
+  --surface-2: #efeae1;        /* inset: hover rows, table stripes, tracks */
+  --card: #ffffff;             /* cards are plain white on the warm page */
+  --card-border: #e7e0d5;      /* hairline + list dividers */
+
+  /* --ring is now ONLY a stronger border (border-ring, 106 uses). It used to
+     double as the fill behind tooltips and active chips, which worked when
+     every surface was dark. On a cream page one token cannot be both a light
+     border and a dark fill carrying white text, so that second job moved to
+     --inverted below. */
+  --ring: #d8d0c4;
+  /* Dark chip / tooltip fill. White text on this is 14.3:1. */
+  --inverted: #2e2a24;
+
+  --radius-card: 1.375rem;
+
+  /* Three clearly separated text levels: 14.6 / 7.0 / 4.2 on the page. */
+  --foreground: #241f1a;
+  --muted: #5a5147;
+  --text-muted: #5a5147;
+  --text-faint: #7d7366;
+
+  /* ── Money colours ──
+     These HAD to move, and it is the one promise this redesign breaks on
+     purpose. The dark-theme values were unreadable on a cream page: green
+     #34d399 measured 1.72:1, red #f87171 2.48:1, amber #fbbf24 1.50:1,
+     against a 4.5 floor. The MEANING is untouched — green is money in, red is
+     money out — only the values darkened enough to be legible. Now 5.4 / 5.3
+     / 4.8 on the page. */
+  --pos: #2f6f4e;          /* income / positive */
+  --neg: #b23a2f;          /* expense / negative */
+  --warn: #8a6414;
+
+  /* Accent = Personal green */
+  --accent: #2f6f4e;
+  --accent-hover: #255b3f;
+  --accent-soft: rgba(47,111,78,0.10);
+
+  /* Chrome is white and separated from the page by a hairline. */
+  --sidebar-bg: #ffffff;
+  --sidebar-hover: rgba(36,31,26,0.05);
+  /* Solid, not a tint. The nav marks its active row with white text
+     (`color: active ? "white" : ...` in Sidebar/AppShell, plus a 70%-white
+     sub-label). Against a pale tint every one of those goes invisible; against
+     the solid accent white reads at 6.0:1 and none of that code has to change. */
+  --sidebar-active: #2f6f4e;
+  --sidebar-border: #e7e0d5;
+  --sidebar-text: #241f1a;
+  --sidebar-muted: #6e655a;
+}
+
+/* ── Per-section accent ──
+   Page stays the same warm paper on all three sides; only the accent moves.
+   Spelled out per mode rather than derived: a custom property that references
+   another is substituted once on the element it is declared for and then
+   inherits as a fixed colour, so a derived value would stay green everywhere.
+   AppShell also carries data-mode on the shell <div> as well as <html>, and
+   only the div is correct on the server-rendered first paint. */
+[data-mode="personal"] {
+  --sidebar-active: #2f6f4e;
+}
+[data-mode="business"] {
+  --accent: #1f5fa8;
+  --accent-hover: #184c87;
+  --accent-soft: rgba(31,95,168,0.10);
+  --sidebar-active: #1f5fa8;
+}
+[data-mode="global"] {
+  --accent: #6b3fa0;
+  --accent-hover: #573285;
+  --accent-soft: rgba(107,63,160,0.10);
+  --sidebar-active: #6b3fa0;
+}
+
+/* The "light sidebar" preference predates the theme being light everywhere.
+   Kept so the stored setting still resolves to something sane. */
+[data-sidebar-light="true"] {
+  --sidebar-bg: #ffffff;
+  --sidebar-hover: rgba(36,31,26,0.05);
+  --sidebar-border: #e7e0d5;
+  --sidebar-text: #241f1a;
+  --sidebar-muted: #6e655a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-jakarta);
+
+  --color-app: var(--background);
+  --color-surface: var(--surface-2);
+  --color-surface-2: var(--surface-2);
+  --color-card: var(--card);
+  --color-card-border: var(--card-border);
+  --color-border: var(--card-border);
+  --color-ring: var(--ring);
+  --color-inverted: var(--inverted);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-pos: var(--pos);
+  --color-neg: var(--neg);
+  --color-warn: var(--warn);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  /* The pale tint behind "today", selected chips and the email notice strip
+     (about 20 places use bg-accent-soft). Without this line Tailwind never
+     made the class, so those spots had no tint at all. */
+  --color-accent-soft: var(--accent-soft);
+
+  /* Rounder than before — the soft corner is most of what makes this read as
+     "calm" rather than "dashboard". */
+  /* Deliberately small. This is the step for genuinely tiny things — chart
+     bars, tag dots, checkbox corners — and at 8px an 11px-tall bar renders as
+     a pill. Everything card-sized uses lg/xl/2xl below. */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.375rem;
+  --radius-3xl: 1.75rem;
+
+  /* Warm, low shadows. A grey/black shadow on a cream page reads as dirt. */
+  --shadow-sm: 0 1px 2px rgba(60,40,20,0.06);
+  --shadow-md: 0 2px 6px rgba(60,40,20,0.07);
+  --shadow-lg: 0 6px 16px -6px rgba(60,40,20,0.10);
+  --shadow-xl: 0 10px 24px -10px rgba(60,40,20,0.12);
+  --shadow-2xl: 0 16px 36px -14px rgba(60,40,20,0.16);
+}
+
+/* Cards: white, soft, and lifted by a warm shadow instead of an outline. */
+.card-v3 {
+  position: relative;
+  border-radius: var(--radius-card);
+  border: none;
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(60,40,20,0.07);
+}
+
+.card-v3-hero {
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.card-v3-hero::before {
+  content: none;
+}
+
+/* iPhone Safari gives date/time inputs a built-in minimum width that ignores
+   width:100%, so on a narrow screen they poke out past their card and make the
+   whole sheet scroll sideways. Let them shrink to their box, and keep the date
+   text left-aligned like every other field (iOS centers it by default). */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"],
+input[type="month"] {
+  min-width: 0;
+  max-width: 100%;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* Native checkboxes and radios follow the mode accent. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+/* Round to-do tick, like Reminders: a ring that fills with the accent and a
+   white check when ticked. */
+.todo-check {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  margin: 0;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in srgb, var(--foreground) 28%, transparent);
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.todo-check::after {
+  content: "";
+  width: 0.6rem;
+  height: 0.35rem;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 0.15s;
+}
+.todo-check:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.todo-check:checked::after {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+.todo-check:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: 2px;
+}
+
+.dot-accent {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 9999px;
+  background: var(--accent);
+}
+
+/* Transactions table: portrait hides category+usage (0px), landscape shows all */
+.tx-row,
+.tx-header {
+  grid-template-columns: var(--portrait-grid);
+}
+@media (min-width: 640px) {
+  .tx-row,
+  .tx-header {
+    grid-template-columns: var(--landscape-grid);
+  }
+}
+
+@keyframes undo-shrink {
+  from { width: 100%; }
+  to   { width: 0%; }
+}
+
+@keyframes progress-indeterminate {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+.animate-progress-indeterminate {
+  animation: progress-indeterminate 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* The card Overview's detail panels (components/overview/OverviewHub.tsx)
+   slide up as they open. No fill-mode on purpose: once it ends the panel has
+   no transform, and a lingering one would trap the pop-ups inside it (a
+   transformed ancestor becomes the box `position: fixed` measures from). */
+@keyframes ov-sheet-in {
+  from { transform: translateY(28px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+:target > .ov-sheet-panel,
+[data-open="true"] > .ov-sheet-panel {
+  animation: ov-sheet-in 0.22s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  :target > .ov-sheet-panel,
+  [data-open="true"] > .ov-sheet-panel { animation: none; }
+}
+
+/* ── The phone tab bar's height ────────────────────────────────────────
+   BottomTabs is 56px of button, flush to the bottom of the screen. Anything
+   that floats over the page near the bottom has to clear it, and each of those
+   places was guessing at the number separately. The bar is lg:hidden, so on a
+   desktop this is zero and a calc(var(--tab-bar-h) + 1rem) sits exactly where a
+   plain bottom-4 used to. */
+:root {
+  --tab-bar-h: 56px;
+}
+@media (min-width: 1024px) {
+  :root {
+    --tab-bar-h: 0px;
+  }
+}
+/* Native iPhone app: the page runs under the home indicator, so the bar gets
+   the bottom inset as padding (and floating things clear it too). */
+@media (max-width: 1023px) {
+  html[data-native-ios] {
+    --tab-bar-h: calc(56px + env(safe-area-inset-bottom));
+  }
+  html[data-native-ios] [data-bottom-tabs] {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+
+/* Hide the scrollbar but keep horizontal scrolling (narrow mobile tab bars / tables) */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* ── The installed app is shorter than the screen ──────────────────────
+   Read off Chris's iPhone 16 Pro with the probe in the nav drawer:
+
+     screen.height                874
+     100vh                        874   <- the only one that is right
+     100dvh / 100% / innerHeight  812
+     safe-area-inset-top           62
+
+   874 - 62 = 812. iOS subtracts the status bar from the viewport's HEIGHT but
+   still starts the page at the very top of the screen, so the missing 62pt all
+   lands at the bottom — as a strip of bare canvas under the tab bar. It is not
+   the home indicator (34pt) and it is not padding on the bar, which is why four
+   rounds of padding and colour changes never moved it (#3107, #3108, #3111,
+   #3114) and why reaching for the containing block did not either (#3116):
+   100% is 812, the same short number.
+
+   100vh is the large viewport — what the screen measures with no browser
+   chrome — and in a standalone app that is the truth. html and body have to
+   grow with the shell, or their overflow:hidden clips the tab bar off the
+   bottom of the page.
+
+   Only in the installed app. In Safari 100vh really does run under the
+   toolbar, and the bar would disappear behind it.
+
+   Not a flat 100vh any more, though (09/30/2026): after the app was re-added
+   to the home screen for its new icon (#3146), the tab bar vanished off the
+   bottom. A flat 100vh is only right when the page runs UNDER the status bar
+   and is short by exactly that inset. If iOS instead starts the page below the
+   status bar, 100vh overshoots by the same 62pt and pushes the 56px bar clean
+   off the screen. The rule below is right in every shape iOS has used:
+
+     page under status bar, short:  min(874, 812 + 62) = 874
+     page below status bar:          min(874, 812 + 0)  = 812
+     page given the whole screen:    min(874, 874 + 62) = 874
+
+   i.e. what's visible plus whatever the status bar is covering, never more
+   than the screen. */
+@media (display-mode: standalone) {
+  html,
+  body,
+  .app-shell {
+    height: min(100vh, calc(100dvh + env(safe-area-inset-top)));
+  }
+  [data-bottom-tabs] {
+    /* min(), not max(): 12pt keeps the home indicator off the middle tab's
+       label, and collapses to 0 rather than widening the gap if a phone
+       reports no inset. */
+    padding-bottom: min(0.75rem, env(safe-area-inset-bottom));
+  }
+}
+html[data-standalone="true"],
+html[data-standalone="true"] body,
+html[data-standalone="true"] .app-shell {
+  height: min(100vh, calc(100dvh + env(safe-area-inset-top)));
+}
+html[data-standalone="true"] [data-bottom-tabs] {
+  padding-bottom: min(0.75rem, env(safe-area-inset-bottom));
+}
+
+body {
+  /* ── The strip under the tab bar on an iPhone ──────────────────────
+     The installed app is letterboxed into the safe area: iOS lays the page
+     out ABOVE the home indicator and fills the leftover strip itself, using
+     the page canvas — this colour. It reads as a gap between the tab bar and
+     the bottom of the screen, and nothing inside the page can reach into it,
+     which is why padding changes on the bar (PR #3107, #3108, #3111) never
+     touched it. viewport-fit=cover does not help either: iOS only hands a
+     standalone web app the full screen at status-bar-style black-translucent,
+     which forces WHITE status-bar text over our white top bar.
+
+     So the strip is made invisible instead of fought: the canvas is the
+     chrome's own white, so it continues the tab bar down to the edge of the
+     screen, with the home indicator sitting on it exactly as it does on a
+     native tab bar. The page itself is still the warm paper below — AppShell
+     paints var(--background) across the whole viewport. */
+  background: var(--sidebar-bg);
+  color: var(--foreground);
+  font-family: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif;
+
+  /* Tabular figures app-wide. Every digit gets the same width, so a column of
+     amounts lines up on the decimal instead of drifting — the single most
+     "financial" thing a typeface can do here, and it costs nothing. */
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Big numbers and headings read better set tight. At display sizes Inter's
+   default tracking looks loose and accidental. */
+h1,
+h2 {
+  letter-spacing: -0.02em;
+}
+
+/* ── Report export: paper rendering ───────────────────────────────────
+   The print sheet is a clone of the report that ReportExport parks directly on
+   <body>. It's hidden on screen and is the only thing left standing when the
+   print dialog opens, which keeps the sidebar, nav rail and period pills off
+   the paper without a separate print-only route. */
+.report-print-sheet {
+  display: none;
+}
+
+@media print {
+  /* The app owns its own scroller and pins html/body — left alone, only the
+     first screenful reaches the page. */
+  html,
+  body {
+    overflow: visible !important;
+    height: auto !important;
+    background: #fff !important;
+  }
+
+  /* Scoped with :has() on purpose. This blackout belongs to ReportExport's
+     sheet alone. The contractor statement, the 1099 print route and the Budget
+     export each park their own sheet and hide the shell their own way, and an
+     unscoped rule display:none'd their whole subtree — which a
+     visibility:visible further down can never undo. All three printed a blank
+     page until this was scoped to the sheet actually being there. */
+  body:has(> .report-print-sheet) > *:not(.report-print-sheet) {
+    display: none !important;
+  }
+
+  .report-print-sheet {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #fff !important;
+    color: #000 !important;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+  }
+
+  /* Flatten the dark theme: cards, tints and shadows all print as noise. */
+  .report-print-sheet * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-color: #d4d4d8 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .report-print-sheet svg,
+  .report-print-sheet input,
+  .report-print-sheet select,
+  .report-print-sheet .report-no-print {
+    display: none !important;
+  }
+
+  .report-print-head h1 {
+    font-size: 17px;
+    font-weight: 700;
+    margin: 0 0 2px;
+  }
+  .report-print-head p {
+    font-size: 10px;
+    margin: 0 0 14px;
+  }
+
+  .report-print-sheet table {
+    width: 100% !important;
+    border-collapse: collapse;
+    /* Repeat the column headings when a long report runs onto a second page. */
+    break-inside: auto;
+  }
+  .report-print-sheet thead {
+    display: table-header-group;
+  }
+  .report-print-sheet tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .report-print-sheet th,
+  .report-print-sheet td {
+    font-size: 10px;
+    padding: 3px 6px;
+    border-bottom: 1px solid #e5e5e5 !important;
+  }
+
+  @page {
+    margin: 0.5in;
+  }
+}
+
+/* ── Printing a region of the page ────────────────────────────────────
+   Not every page clones itself into a print sheet. The contractor statement
+   and the 1099 forms print a slice of what's already on screen, marked
+   `.print-root`, with the screen-only chrome around it marked `.no-print`.
+
+   Two things have to give for that slice to reach paper. The shell pins itself
+   to the viewport (h-dvh plus overflow:hidden) so the app owns its own
+   scroller — on paper that crops everything past the first screenful at the
+   fold, which is how a 119-payment statement came out one page long. And the
+   chrome has to be removed rather than merely hidden: visibility:hidden leaves
+   the sidebar's width and the header's height sitting there, pushing the slice
+   down and across the page.
+
+   So walk the path from <body> down to the slice, strip every box on it, and
+   drop every box that isn't on it. What's left is the slice alone in normal
+   flow at the top of the page — and normal flow is what paginates. */
+@media print {
+  body:has(.print-root) *:has(.print-root) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: #fff !important;
+  }
+
+  body:has(.print-root) > *:not(.print-root):not(:has(.print-root)),
+  body:has(.print-root) *:has(.print-root) > *:not(.print-root):not(:has(.print-root)) {
+    display: none !important;
+  }
+
+  .print-root {
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .print-root * {
+    color: #000 !important;
+    box-shadow: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* Global (All sides) Transactions: a light side-colored ring + left stripe on
+   every row — green = Personal, blue = Business — so the side reads at a
+   glance. A ring, not a fill, so the reviewed tint (a fill) stays readable.
+   Drawn as an overlay because the row's opaque content layer would cover an
+   inset shadow on the row itself. */
+[data-side-tint] :is(.pers-tx-row, .biz-tx-row)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+[data-side-tint="personal"] .pers-tx-row::after {
+  box-shadow: inset 4px 0 0 rgba(47, 111, 78, 0.55), inset 0 0 0 1.5px rgba(47, 111, 78, 0.28);
+}
+[data-side-tint="business"] .biz-tx-row::after {
+  box-shadow: inset 4px 0 0 rgba(31, 95, 168, 0.55), inset 0 0 0 1.5px rgba(31, 95, 168, 0.28);
+}
