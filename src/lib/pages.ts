@@ -189,7 +189,7 @@ export const PAGES: AppPage[] = [
     Icon: Briefcase,
     slots: ["menu"],
     blurb:
-      "Weighing up career paths, the jobs applied for and the resumes sent, and who's worth knowing.",
+      "The investigator track: priorities, 13 kinds of investigator work, jobs, PI license hours, prep and people.",
   },
   {
     key: "credit-report",

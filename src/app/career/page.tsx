@@ -1,8 +1,8 @@
-import { PageTitle } from "@/components/ui";
-import CareerClient from "@/components/CareerClient";
+import CareerClient from "@/components/career/CareerClient";
 import ComingSoon from "@/components/ComingSoon";
 import {
   getCareerPaths,
+  getCareerPlan,
   getJobApplications,
   getNetworkSources,
   getResumes,
@@ -12,31 +12,32 @@ import { anyFeedConfigured } from "@/lib/jobFeeds";
 
 export const dynamic = "force-dynamic";
 
-export default async function CareerPage() {
+export default async function CareerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[] }>;
+}) {
   const { comingSoon } = await pageGate("career");
   if (comingSoon) return <ComingSoon title="Career" />;
 
-  const [paths, resumes, applications, sources] = await Promise.all([
+  const [paths, resumes, applications, sources, plan, { tab }] = await Promise.all([
     getCareerPaths(),
     getResumes(),
     getJobApplications(),
     getNetworkSources(),
+    getCareerPlan(),
+    searchParams,
   ]);
 
   return (
-    <div>
-      <PageTitle>Career</PageTitle>
-      <p className="-mt-2 mb-5 text-[14px] text-muted">
-        Work out what you want to do, go after it, and keep track of who can
-        help. 👇
-      </p>
-      <CareerClient
-        initialPaths={paths}
-        initialResumes={resumes}
-        initialApplications={applications}
-        initialSources={sources}
-        searchOn={anyFeedConfigured()}
-      />
-    </div>
+    <CareerClient
+      initialPaths={paths}
+      initialResumes={resumes}
+      initialApplications={applications}
+      initialSources={sources}
+      initialPlan={plan}
+      searchOn={anyFeedConfigured()}
+      initialTab={typeof tab === "string" ? tab : undefined}
+    />
   );
 }

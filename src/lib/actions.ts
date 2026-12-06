@@ -98,6 +98,7 @@ import type { BillDocument, BillPayment, CashKind } from "./data";
 import { anyFeedConfigured, searchJobFeeds } from "./jobFeeds";
 import { readJobLink } from "./jobLink";
 import type { JobHit, LinkPreview } from "./jobSearch";
+import { CAREER_PLAN_KEY, EMPTY_PLAN, applyPlanOp, cleanPlan, type PlanOp } from "./careerPlan";
 import { findCleanupCandidates, type CleanupCandidate } from "./duplicateDebts";
 import { clearIgnoredMoneyAppDebts, ignoreMoneyAppDebt } from "./moneyapp";
 
@@ -1891,6 +1892,40 @@ export async function deleteNetworkSource(id: string): Promise<ActionResult> {
   if (!c) return NOT_CONNECTED;
   const { error } = await c.from("networking_sources").delete().eq("id", id);
   if (error) return careerError(error.message);
+  revalidatePath(CAREER_PATH);
+  return { ok: true };
+}
+
+// ── The career plan ───────────────────────────────────────────────────────────
+// One change at a time onto the latest saved plan (careerPlan.ts), so a tick
+// here and a priority there can't overwrite each other. A plan that can't be
+// read is never written over — that would wipe everything he's set.
+
+export async function updateCareerPlan(op: PlanOp): Promise<ActionResult> {
+  const denied = await guardLoggedIn();
+  if (denied) return denied;
+  const c = client();
+  if (!c) return NOT_CONNECTED;
+  const { data, error } = await c
+    .from("settings")
+    .select("value")
+    .eq("key", CAREER_PLAN_KEY)
+    .maybeSingle();
+  if (error) return { ok: false, error: "Not saved — couldn't reach the database. Try again." };
+  let current = EMPTY_PLAN;
+  if (data?.value) {
+    try {
+      current = cleanPlan(JSON.parse(String(data.value)));
+    } catch {
+      return { ok: false, error: "Not saved — the saved career plan couldn't be read." };
+    }
+  }
+  const next = op && typeof op === "object" ? applyPlanOp(current, op) : null;
+  if (!next) return { ok: false, error: "That change didn't make sense, so nothing was saved." };
+  const { error: writeError } = await c
+    .from("settings")
+    .upsert({ key: CAREER_PLAN_KEY, value: JSON.stringify(next) }, { onConflict: "key" });
+  if (writeError) return { ok: false, error: writeError.message };
   revalidatePath(CAREER_PATH);
   return { ok: true };
 }
