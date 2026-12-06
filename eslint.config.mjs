@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The personal Money App copy is its own Next.js app with its own config.
+    "money-app/**",
   ]),
 ]);
 

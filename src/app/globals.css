@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* money-app/ is a separate app (its own Vercel project); keep its classes out of this one. */
+@source not "../../money-app";
 
 :root {
   --bg: #f6f5f1;

@@ -1,0 +1,28 @@
+{
+  "ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" != \"main\" ] && [ -z \"$VERCEL_GIT_PULL_REQUEST_ID\" ]",
+  "regions": [
+    "pdx1"
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/sync-plaid",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/cron/connection-alerts",
+      "schedule": "30 7 * * *"
+    },
+    {
+      "path": "/api/cron/bill-reminders",
+      "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/cron/money-alerts",
+      "schedule": "30 16 * * *"
+    },
+    {
+      "path": "/api/cron/daily-brief",
+      "schedule": "0 15 * * *"
+    }
+  ]
+}

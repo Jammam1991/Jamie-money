@@ -11,6 +11,13 @@ Built with Next.js. Currently shows sample data (`src/lib/data.ts`); the bank fe
 
 Runs on its own accounts (Supabase, Vercel, Plaid) — fully separate from any other app.
 
+## Money App (personal copy)
+
+`money-app/` is a second, separate app in this repo: a copy of Chris's Money App
+with only the Personal side. It has its own Vercel project (Root Directory
+`money-app`) and its own Supabase database. This app ignores that folder.
+Setup steps are in [`money-app/README.md`](money-app/README.md).
+
 ## Setting up the Career page
 
 1. **Database** — run `supabase/career.sql` in Supabase (SQL Editor → New query → Run).
