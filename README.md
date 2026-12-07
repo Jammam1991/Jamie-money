@@ -13,10 +13,9 @@ Runs on its own accounts (Supabase, Vercel, Plaid) — fully separate from any o
 
 ## Money App (personal copy)
 
-`money-app/` is a second, separate app in this repo: a copy of Chris's Money App
-with only the Personal side. It has its own Vercel project (Root Directory
-`money-app`) and its own Supabase database. This app ignores that folder.
-Setup steps are in [`money-app/README.md`](money-app/README.md).
+Jamie's copy of Money App lives in its own repo,
+[cmassenz-design/jamie-money-app](https://github.com/cmassenz-design/jamie-money-app),
+and runs at jamie-money-app.vercel.app. It isn't part of this repo.
 
 ## Setting up the Career page
 
