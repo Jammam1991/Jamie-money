@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { client } from "./store";
+import { toKind, type VaultKind } from "./vaultKinds";
 
 // ── The password book ─────────────────────────────────────────────────────────
 // Chris types the logins in on Settings; Jamie can look them up. The rules the
@@ -77,6 +78,7 @@ export function aad(id: string, field: "username" | "password" | "notes"): strin
 // page renders and hands to the browser.
 export interface PasswordEntry {
   id: string;
+  kind: VaultKind;
   label: string;
   url: string | null;
   category: string | null;
@@ -100,19 +102,47 @@ export type RevealResult =
   | ({ ok: true } & PasswordSecret)
   | { ok: false; error: string };
 
+// The kind column arrives with the second half of passwords.sql. A database
+// that hasn't had it run yet says the column doesn't exist — that's not an
+// outage, it just means every entry is a login for now.
+export function isMissingKindColumn(err: { code?: string; message?: string } | null): boolean {
+  if (!err) return false;
+  return (
+    err.code === "42703" ||
+    err.code === "PGRST204" ||
+    (/kind/.test(err.message ?? "") && /column|schema cache/i.test(err.message ?? ""))
+  );
+}
+
+type EntryRow = {
+  id: unknown;
+  kind?: unknown;
+  label: unknown;
+  url: string | null;
+  category: string | null;
+  username_enc: string | null;
+  notes_enc: string | null;
+  updated_at: string | null;
+};
+
 export async function getPasswordEntries(): Promise<PasswordEntry[]> {
   const c = client();
   if (!c) return [];
-  const { data, error } = await c
-    .from("password_entries")
-    .select("id,label,url,category,username_enc,notes_enc,updated_at")
-    .order("sort", { ascending: true })
-    .order("label", { ascending: true });
+  const base = "id,label,url,category,username_enc,notes_enc,updated_at";
+  const run = (cols: string) =>
+    c
+      .from("password_entries")
+      .select(cols)
+      .order("sort", { ascending: true })
+      .order("label", { ascending: true });
+  let { data, error } = await run(`${base},kind`);
+  if (isMissingKindColumn(error)) ({ data, error } = await run(base));
   // The table arrives with passwords.sql. Until that's run there's simply
   // nothing to show, which isn't worth breaking the page over.
   if (error || !data) return [];
-  return data.map((row) => ({
+  return (data as unknown as EntryRow[]).map((row) => ({
     id: String(row.id),
+    kind: toKind(row.kind),
     label: String(row.label),
     url: row.url ?? null,
     category: row.category ?? null,
