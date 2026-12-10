@@ -27,3 +27,9 @@ create index if not exists password_entries_sort_idx on public.password_entries 
 -- Row-level security on with no policies at all: the public keys can't read a
 -- single row. Only the app's server key touches this table.
 alter table public.password_entries enable row level security;
+
+-- What sort of entry it is: a login, a PIN, a door or alarm code, Wi-Fi, an
+-- account number or a locked note. Only changes the words on screen — every
+-- kind is locked the same way. Rows saved before this read as logins.
+alter table public.password_entries
+  add column if not exists kind text not null default 'login';

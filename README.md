@@ -17,6 +17,16 @@ Jamie's copy of Money App lives in its own repo,
 [cmassenz-design/jamie-money-app](https://github.com/cmassenz-design/jamie-money-app),
 and runs at jamie-money-app.vercel.app. It isn't part of this repo.
 
+## Passwords & codes
+
+The Passwords page holds logins, PINs, door and alarm codes, Wi-Fi, account
+numbers and locked notes. Admin adds them on Settings; Jamie can read them.
+
+- **Key** — `PASSWORDS_KEY` in Vercel locks everything saved. Never in the database.
+- **Database** — run `supabase/passwords.sql` in Supabase (safe to run again).
+  The last part adds the column that remembers whether an entry is a PIN, a
+  code and so on. Until it's run, everything still saves but shows as a login.
+
 ## Setting up the Career page
 
 1. **Database** — run `supabase/career.sql` in Supabase (SQL Editor → New query → Run).

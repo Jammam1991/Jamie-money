@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 // Nothing about this page belongs in a search engine, or in a preview card in
 // somebody's chat app.
 export const metadata: Metadata = {
-  title: "Passwords",
+  title: "Passwords & codes",
   robots: { index: false, follow: false, nocache: true },
 };
 
@@ -28,7 +28,7 @@ export default async function PasswordsPage() {
 
   return (
     <div>
-      <PageTitle>Passwords</PageTitle>
+      <PageTitle>Passwords &amp; codes</PageTitle>
 
       {!vaultConfigured() ? (
         <Card>

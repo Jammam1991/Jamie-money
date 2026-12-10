@@ -75,10 +75,12 @@ import {
 import {
   aad,
   getPasswordSecret,
+  isMissingKindColumn,
   seal,
   vaultConfigured,
   type RevealResult,
 } from "./passwords";
+import { KIND_INFO, toKind } from "./vaultKinds";
 import { emailLoginLink, linkUrl } from "./loginLink";
 import { menuOrderKey } from "./menuOrder";
 import { billMonthRange } from "./billMonth";
@@ -107,6 +109,7 @@ export type ActionResult = {
   error?: string;
   id?: string; // real DB id of a just-inserted row (add actions)
   ids?: string[]; // real DB ids of just-inserted rows (bulk import), in input order
+  warning?: string; // saved, but with something worth saying about it
 };
 
 const NOT_CONNECTED: ActionResult = {
@@ -1440,7 +1443,28 @@ export async function revealPassword(id: string): Promise<RevealResult> {
   }
 }
 
+// Said when a PIN or a code was saved on a database that hasn't had the kind
+// column added yet. The secret is safe either way; it just shows as a login.
+const KIND_NOT_SAVED =
+  "Saved — but it shows as a login until supabase/passwords.sql is run once more in Supabase.";
+
+// Insert or update, and if the database hasn't got the kind column yet, do it
+// again without it rather than refusing to save the secret at all.
+async function writeWithKind(
+  write: (row: Record<string, unknown>) => PromiseLike<{ error: { code?: string; message: string } | null }>,
+  row: Record<string, unknown>
+): Promise<{ error: string | null; warning?: string }> {
+  const first = await write(row);
+  if (!first.error) return { error: null };
+  if (!isMissingKindColumn(first.error)) return { error: first.error.message };
+  const { kind, ...rest } = row;
+  const second = await write(rest);
+  if (second.error) return { error: second.error.message };
+  return { error: null, warning: kind === "login" ? undefined : KIND_NOT_SAVED };
+}
+
 export async function addPasswordEntry(input: {
+  kind?: string;
   label: string;
   url?: string;
   category?: string;
@@ -1451,9 +1475,11 @@ export async function addPasswordEntry(input: {
   const denied = await guardVault();
   if (denied) return denied;
 
+  const kind = toKind(input.kind);
+  const info = KIND_INFO[kind];
   const label = input.label.trim();
-  if (!label) return { ok: false, error: "Give it a name, like \"Chase Bank\"." };
-  if (!input.password) return { ok: false, error: "There's no password to save." };
+  if (!label) return { ok: false, error: `Give it a name, like "${info.example}".` };
+  if (!input.password) return { ok: false, error: `There's no ${info.secret.toLowerCase()} to save.` };
 
   const c = client();
   if (!c) return NOT_CONNECTED;
@@ -1462,21 +1488,23 @@ export async function addPasswordEntry(input: {
   // is tied to the row it belongs to and that knot has to be tied before the
   // insert, not after.
   const id = crypto.randomUUID();
-  const { error } = await c.from("password_entries").insert({
+  const username = info.username ? input.username : "";
+  const { error, warning } = await writeWithKind((row) => c.from("password_entries").insert(row), {
     id,
+    kind,
     label,
-    url: input.url?.trim() || null,
+    url: info.url ? input.url?.trim() || null : null,
     category: input.category?.trim() || null,
-    username_enc: input.username ? seal(input.username, aad(id, "username")) : null,
+    username_enc: username ? seal(username, aad(id, "username")) : null,
     password_enc: seal(input.password, aad(id, "password")),
     notes_enc: input.notes?.trim() ? seal(input.notes.trim(), aad(id, "notes")) : null,
     sort: nextSort(),
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error };
 
   revalidatePath("/settings");
   revalidatePath("/passwords");
-  return { ok: true, id };
+  return { ok: true, id, warning };
 }
 
 // Edit an entry. A blank password means "leave the password alone" — otherwise
@@ -1484,6 +1512,7 @@ export async function addPasswordEntry(input: {
 export async function updatePasswordEntry(
   id: string,
   input: {
+    kind?: string;
     label: string;
     url?: string;
     category?: string;
@@ -1495,28 +1524,35 @@ export async function updatePasswordEntry(
   const denied = await guardVault();
   if (denied) return denied;
 
+  const kind = toKind(input.kind);
+  const info = KIND_INFO[kind];
   const label = input.label.trim();
-  if (!label) return { ok: false, error: "Give it a name, like \"Chase Bank\"." };
+  if (!label) return { ok: false, error: `Give it a name, like "${info.example}".` };
 
   const c = client();
   if (!c) return NOT_CONNECTED;
 
-  const patch: Record<string, string | number | null> = {
+  const username = info.username ? input.username : "";
+  const patch: Record<string, unknown> = {
+    kind,
     label,
-    url: input.url?.trim() || null,
+    url: info.url ? input.url?.trim() || null : null,
     category: input.category?.trim() || null,
-    username_enc: input.username ? seal(input.username, aad(id, "username")) : null,
+    username_enc: username ? seal(username, aad(id, "username")) : null,
     notes_enc: input.notes?.trim() ? seal(input.notes.trim(), aad(id, "notes")) : null,
     updated_at: new Date().toISOString(),
   };
   if (input.password) patch.password_enc = seal(input.password, aad(id, "password"));
 
-  const { error } = await c.from("password_entries").update(patch).eq("id", id);
-  if (error) return { ok: false, error: error.message };
+  const { error, warning } = await writeWithKind(
+    (row) => c.from("password_entries").update(row).eq("id", id),
+    patch
+  );
+  if (error) return { ok: false, error };
 
   revalidatePath("/settings");
   revalidatePath("/passwords");
-  return { ok: true };
+  return { ok: true, warning };
 }
 
 export async function deletePasswordEntry(id: string): Promise<ActionResult> {

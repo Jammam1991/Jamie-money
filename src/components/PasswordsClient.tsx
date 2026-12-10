@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Copy, Check, Eye, EyeOff, ExternalLink, Lock } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { Copy, Check, Eye, EyeOff, ExternalLink, Lock, Search } from "lucide-react";
 import { Card } from "@/components/ui";
 import { lockVault, revealPassword } from "@/lib/actions";
 import type { PasswordEntry } from "@/lib/passwords";
+import { KIND_INFO, VAULT_KINDS, type VaultKind } from "@/lib/vaultKinds";
 
 // How long a revealed password stays on screen before it puts itself away.
 const HIDE_AFTER_SECONDS = 45;
@@ -28,6 +29,8 @@ export default function PasswordsClient({ entries }: { entries: PasswordEntry[] 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [kind, setKind] = useState<VaultKind | "all">("all");
+  const [query, setQuery] = useState("");
   const [, startTransition] = useTransition();
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -77,11 +80,28 @@ export default function PasswordsClient({ entries }: { entries: PasswordEntry[] 
     }
   }, []);
 
+  // Only the kinds that have something saved get a chip, so the row stays short.
+  const kindsInUse = useMemo(
+    () => VAULT_KINDS.filter((k) => entries.some((e) => e.kind === k)),
+    [entries]
+  );
+
+  // Search looks at the name, the folder and the website — the parts that are
+  // already on screen. Nothing locked is searched, because nothing locked is here.
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return entries.filter(
+      (e) =>
+        (kind === "all" || e.kind === kind) &&
+        (!q || [e.label, e.category ?? "", e.url ?? ""].some((t) => t.toLowerCase().includes(q)))
+    );
+  }, [entries, kind, query]);
+
   if (entries.length === 0) {
     return (
       <Card>
         <p className="text-[15px] text-muted">
-          No logins saved yet. Admin adds them on the Settings screen.
+          Nothing saved yet. Admin adds logins, PINs and codes on the Settings screen.
         </p>
       </Card>
     );
@@ -89,7 +109,7 @@ export default function PasswordsClient({ entries }: { entries: PasswordEntry[] 
 
   // Grouped into folders, with anything unfiled last.
   const groups = new Map<string, PasswordEntry[]>();
-  for (const e of entries) {
+  for (const e of shown) {
     const g = e.category?.trim() || "Everything else";
     const list = groups.get(g);
     if (list) list.push(e);
@@ -105,6 +125,37 @@ export default function PasswordsClient({ entries }: { entries: PasswordEntry[] 
         <div className="rounded-xl bg-red-50 p-3 text-[13px] text-red-700">{error}</div>
       )}
 
+      <div className="space-y-2">
+        <label className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
+          <Search size={15} className="shrink-0 text-muted" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by name or folder"
+            className="w-full bg-transparent text-[15px] outline-none"
+          />
+        </label>
+        {kindsInUse.length > 1 && (
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            <Chip on={kind === "all"} onClick={() => setKind("all")}>
+              All {entries.length}
+            </Chip>
+            {kindsInUse.map((k) => (
+              <Chip key={k} on={kind === k} onClick={() => setKind(k)}>
+                {KIND_INFO[k].plural} {entries.filter((e) => e.kind === k).length}
+              </Chip>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {shown.length === 0 && (
+        <Card>
+          <p className="text-[14px] text-muted">Nothing matches that.</p>
+        </Card>
+      )}
+
       {ordered.map(([group, rows]) => (
         <div key={group} className="space-y-2">
           <h2 className="text-[13px] font-medium text-muted">{group}</h2>
@@ -115,7 +166,14 @@ export default function PasswordsClient({ entries }: { entries: PasswordEntry[] 
                 <div key={e.id} className="py-3 first:pt-0 last:pb-0">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="truncate text-[15px] font-medium">{e.label}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-[15px] font-medium">{e.label}</span>
+                        {e.kind !== "login" && (
+                          <span className="shrink-0 rounded-full bg-tint px-2 py-0.5 text-[11px] font-medium text-muted">
+                            {KIND_INFO[e.kind].label}
+                          </span>
+                        )}
+                      </div>
                       {e.url && (
                         <a
                           href={e.url}
@@ -143,15 +201,16 @@ export default function PasswordsClient({ entries }: { entries: PasswordEntry[] 
                     <div className="mt-3 space-y-2 rounded-xl bg-tint p-3">
                       {open.username && (
                         <SecretRow
-                          label="Username"
+                          label={KIND_INFO[e.kind].username ?? "Username"}
                           value={open.username}
                           copied={copied === `${e.id}-user`}
                           onCopy={() => copy(open.username, `${e.id}-user`)}
                         />
                       )}
                       <SecretRow
-                        label="Password"
+                        label={KIND_INFO[e.kind].secret}
                         value={open.password}
+                        big={KIND_INFO[e.kind].numeric}
                         copied={copied === `${e.id}-pass`}
                         onCopy={() => copy(open.password, `${e.id}-pass`)}
                       />
@@ -177,21 +236,46 @@ export default function PasswordsClient({ entries }: { entries: PasswordEntry[] 
           className="flex items-center gap-1.5 text-[13px] text-muted hover:opacity-70"
         >
           <Lock size={13} />
-          Lock the password book now
+          Lock it now
         </button>
       </form>
     </div>
   );
 }
 
+function Chip({
+  on,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-medium ${
+        on ? "border-transparent text-white" : "border-border bg-card hover:bg-tint"
+      }`}
+      style={on ? { background: "var(--good)" } : undefined}
+    >
+      {children}
+    </button>
+  );
+}
+
 function SecretRow({
   label,
   value,
+  big = false,
   copied,
   onCopy,
 }: {
   label: string;
   value: string;
+  big?: boolean;
   copied: boolean;
   onCopy: () => void;
 }) {
@@ -201,7 +285,13 @@ function SecretRow({
         <div className="text-[11px] uppercase tracking-wide text-muted">{label}</div>
         {/* Monospaced so an l and a 1 can't be mistaken for one another when
             it's being typed in somewhere else by hand. */}
-        <div className="break-all font-mono text-[14px]">{value}</div>
+        <div
+          className={`whitespace-pre-wrap break-all font-mono ${
+            big ? "text-[22px] tracking-[0.2em]" : "text-[14px]"
+          }`}
+        >
+          {value}
+        </div>
       </div>
       <button
         type="button"
