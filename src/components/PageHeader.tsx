@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Activity, ChevronLeft, FileText, KeyRound, Settings, type LucideIcon } from "lucide-react";
+import { Activity, ChevronLeft, FileText, KeyRound, Landmark, Settings, type LucideIcon } from "lucide-react";
 import { PAGES } from "@/lib/pages";
 import { TONES, pageTone, type HubTone } from "@/lib/hub";
 import { useBackTarget } from "./NavTracker";
@@ -21,6 +21,7 @@ const EXTRA: { prefix: string; label: string; Icon: LucideIcon; tone: HubTone }[
   { prefix: "/settings", label: "Settings", Icon: Settings, tone: "stone" },
   { prefix: "/passwords", label: "Passwords", Icon: KeyRound, tone: "grape" },
   { prefix: "/activity", label: "Activity", Icon: Activity, tone: "stone" },
+  { prefix: "/bank-setup", label: "Link your bank", Icon: Landmark, tone: "coral" },
 ];
 
 function lookup(pathname: string): { label: string; Icon: LucideIcon; tone: HubTone } {

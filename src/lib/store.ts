@@ -165,6 +165,23 @@ export async function hasPlaidItems(): Promise<boolean> {
   return (count ?? 0) > 0;
 }
 
+// The banks Jamie has linked, for the "Link your bank" page. Never the
+// access token: that stays on the server, in the table.
+export type LinkedBank = { name: string | null; lastSynced: string | null };
+
+export async function getLinkedBanks(): Promise<LinkedBank[]> {
+  const c = client();
+  if (!c) return [];
+  const { data } = await c
+    .from("plaid_items")
+    .select("institution_name, last_synced_at, created_at")
+    .order("created_at", { ascending: true });
+  return (data ?? []).map((r) => ({
+    name: (r.institution_name as string | null) ?? null,
+    lastSynced: (r.last_synced_at as string | null) ?? null,
+  }));
+}
+
 // Jamie's latest credit score, last pulled from Money App.
 // ── What Jamie owes Chris out of the settlement ──────────────────────────────
 // Chris sets what's owed, the rate and how long it runs for. The monthly

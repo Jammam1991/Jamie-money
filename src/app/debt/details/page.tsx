@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { PageTitle } from "@/components/ui";
 import DebtClient from "@/components/DebtClient";
+import BankSetupLink from "@/components/BankSetupLink";
 import {
   client,
   getDebtTransactions,
@@ -81,6 +82,7 @@ export default async function DebtPage() {
   return (
     <div>
       <PageTitle>All the details</PageTitle>
+      {!hasBank && <BankSetupLink />}
       <DebtClient
         initialDebts={debts}
         admin={role === "admin"}

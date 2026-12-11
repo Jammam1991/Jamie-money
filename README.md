@@ -27,6 +27,22 @@ numbers and locked notes. Admin adds them on Settings; Jamie can read them.
   The last part adds the column that remembers whether an entry is a PIN, a
   code and so on. Until it's run, everything still saves but shows as a login.
 
+## Linking Jamie's bank (Plaid)
+
+`/bank-setup` walks Jamie through it on his phone, one step at a time:
+
+1. Make a free Plaid account (on Plaid's site).
+2. Turn on Plaid's free Trial plan, which allows real banks for up to 10 accounts.
+3. Paste the client_id and Production secret. The app checks them with Plaid
+   before saving, and keeps the secret sealed in the `settings` table (key
+   derived from `ADMIN_PASSWORD`).
+4. Connect the bank through Plaid's own window.
+
+Jamie gets there from the "Link your bank" card on Financial Picture and All
+the details, which shows until a bank is linked. Needs `supabase/plaid_bank_feed.sql`
+run once. `PLAID_CLIENT_ID` / `PLAID_SECRET` / `PLAID_ENV` in Vercel still work
+as a fallback, but keys pasted in the app take priority.
+
 ## Setting up the Career page
 
 1. **Database** — run `supabase/career.sql` in Supabase (SQL Editor → New query → Run).

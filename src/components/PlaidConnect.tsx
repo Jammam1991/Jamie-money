@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Landmark, RefreshCw } from "lucide-react";
@@ -33,11 +34,12 @@ function loadPlaid(): Promise<PlaidLink> {
 }
 
 // Shows "Connect your bank" (first time) or "Refresh from bank" (already linked).
-// Both are admin-only — the parent only renders this for a logged-in Chris.
+// Chris or Jamie: Jamie uses it from step 4 of "Link your bank" (/bank-setup).
 export default function PlaidConnect({ hasBank }: { hasBank: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [needsSetup, setNeedsSetup] = useState(false);
 
   async function connect() {
     setBusy(true);
@@ -45,6 +47,7 @@ export default function PlaidConnect({ hasBank }: { hasBank: boolean }) {
     try {
       const res = await fetch("/api/plaid/link-token", { method: "POST" });
       const data = await res.json();
+      if (data.setup) setNeedsSetup(true);
       if (!res.ok) throw new Error(data.error ?? "Couldn't start.");
 
       const Plaid = await loadPlaid();
@@ -124,7 +127,13 @@ export default function PlaidConnect({ hasBank }: { hasBank: boolean }) {
           </button>
         )}
       </div>
-      {note && <p className="mt-2 text-center text-xs text-muted">{note}</p>}
+      {needsSetup ? (
+        <Link href="/bank-setup" className="mt-2 block text-center text-xs font-medium text-good underline">
+          Set up the bank link, step by step
+        </Link>
+      ) : (
+        note && <p className="mt-2 text-center text-xs text-muted">{note}</p>
+      )}
     </div>
   );
 }
