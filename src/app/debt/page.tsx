@@ -6,6 +6,7 @@ import ComingSoon from "@/components/ComingSoon";
 import { PageTitle } from "@/components/ui";
 import DebtCard, { type DebtTotals } from "@/components/picture/DebtCard";
 import AssetsCard from "@/components/picture/AssetsCard";
+import BankSetupLink from "@/components/BankSetupLink";
 import {
   client,
   getAssets,
@@ -13,6 +14,7 @@ import {
   getDebts,
   getDivorce,
   getFicoHistory,
+  hasPlaidItems,
   getInvestmentSplitTerms,
   getSettlementTerms,
 } from "@/lib/store";
@@ -54,7 +56,12 @@ export default async function FinancialPicturePage() {
   if (c) after(() => autoSyncMoneyAppDebts(c));
 
   const today = todayInPacific();
-  const [assets, plan, ficoHistory] = await Promise.all([getAssets(), getPlanBase(), getFicoHistory()]);
+  const [assets, plan, ficoHistory, hasBank] = await Promise.all([
+    getAssets(),
+    getPlanBase(),
+    getFicoHistory(),
+    hasPlaidItems(),
+  ]);
   const iraInputs = plan.base ? resolveInputs(plan.base.settings, plan.base.live, today) : null;
   const ira = iraInputs?.fromChris ?? null;
   // What that IRA grows to by 65, at the Retirement plan's growth guess, with
@@ -83,6 +90,8 @@ export default async function FinancialPicturePage() {
         <Section n={3} title="Credit" Icon={Gauge} chip="bg-teal-500" label="text-teal-700">
           <CreditSummary history={ficoHistory} />
         </Section>
+
+        {!hasBank && <BankSetupLink className="" />}
 
         <Link
           href="/debt/details"

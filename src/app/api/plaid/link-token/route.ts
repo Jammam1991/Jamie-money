@@ -1,29 +1,24 @@
 import { NextResponse } from "next/server";
-import { isAdmin } from "@/lib/auth";
-import { plaidClient, plaidReady, PLAID_COUNTRY_CODES, PLAID_PRODUCTS } from "@/lib/plaid";
+import { isLoggedIn } from "@/lib/auth";
+import { linkTokenRequest, plaidClient, plaidReady } from "@/lib/plaid";
 
 export const runtime = "nodejs";
 
 // POST /api/plaid/link-token → { link_token }
 // Creates the short-lived token that opens Plaid's "connect your bank" popup.
+// Chris or Jamie: Jamie links his own bank from the "Link your bank" page.
 export async function POST() {
-  if (!(await isAdmin())) {
+  if (!(await isLoggedIn())) {
     return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   }
-  if (!plaidReady()) {
+  if (!(await plaidReady())) {
     return NextResponse.json(
-      { error: "Bank connection isn't set up yet (Plaid keys missing)." },
+      { error: "Plaid isn't set up yet. Open Link your bank to do it step by step.", setup: true },
       { status: 503 },
     );
   }
   try {
-    const resp = await plaidClient().linkTokenCreate({
-      user: { client_user_id: "jamie" },
-      client_name: "Jamie Money",
-      language: "en",
-      country_codes: PLAID_COUNTRY_CODES,
-      products: PLAID_PRODUCTS,
-    });
+    const resp = await (await plaidClient()).linkTokenCreate(linkTokenRequest());
     return NextResponse.json({ link_token: resp.data.link_token });
   } catch (err) {
     const e = err as { response?: { data?: unknown }; message?: string };

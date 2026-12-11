@@ -84,7 +84,7 @@ export async function syncBankDebts(
 
 // Ask Plaid for one item's accounts + liability detail and flatten to debt rows.
 async function fetchBankDebts(accessToken: string): Promise<DebtRow[]> {
-  const resp = await plaidClient().liabilitiesGet({ access_token: accessToken });
+  const resp = await (await plaidClient()).liabilitiesGet({ access_token: accessToken });
   const accounts = resp.data.accounts;
   const liab = resp.data.liabilities;
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdmin } from "@/lib/auth";
+import { isLoggedIn } from "@/lib/auth";
 import { client } from "@/lib/store";
 import { plaidReady } from "@/lib/plaid";
 import { syncBankDebts } from "@/lib/plaid-liabilities";
@@ -9,10 +9,10 @@ export const runtime = "nodejs";
 // POST /api/plaid/sync → re-pull every connected bank's debts (the "Refresh"
 // button on the Debt page).
 export async function POST() {
-  if (!(await isAdmin())) {
+  if (!(await isLoggedIn())) {
     return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   }
-  if (!plaidReady()) {
+  if (!(await plaidReady())) {
     return NextResponse.json({ error: "Bank connection isn't set up yet." }, { status: 503 });
   }
   const c = client();

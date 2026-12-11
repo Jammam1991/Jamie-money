@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdmin } from "@/lib/auth";
+import { isLoggedIn } from "@/lib/auth";
 import { client } from "@/lib/store";
 import { plaidClient, plaidReady } from "@/lib/plaid";
 import { syncBankDebts } from "@/lib/plaid-liabilities";
@@ -10,10 +10,10 @@ export const runtime = "nodejs";
 // Runs right after Jamie picks his bank: swaps the one-time public_token for a
 // lasting access_token, saves the connection, then pulls his debts.
 export async function POST(req: Request) {
-  if (!(await isAdmin())) {
+  if (!(await isLoggedIn())) {
     return NextResponse.json({ error: "Please log in first." }, { status: 401 });
   }
-  if (!plaidReady()) {
+  if (!(await plaidReady())) {
     return NextResponse.json({ error: "Bank connection isn't set up yet." }, { status: 503 });
   }
   const c = client();
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const exchange = await plaidClient().itemPublicTokenExchange({
+    const exchange = await (await plaidClient()).itemPublicTokenExchange({
       public_token: body.public_token,
     });
     const access_token = exchange.data.access_token;
