@@ -43,6 +43,12 @@ export const viewport: Viewport = {
   themeColor: "#f6f5f1",
   width: "device-width",
   initialScale: 1,
+  // iPhone and iPad Safari zoom the whole page in when you tap a box whose
+  // text is under 16px, and most boxes here are 14px: tapping one made the
+  // page jump and left it zoomed and cut off while you typed (12/16/2026).
+  // This stops that zoom. Pinching to zoom still works on iOS, which
+  // ignores this for a pinch. Money App does the same (app/layout.tsx there).
+  maximumScale: 1,
   viewportFit: "cover",
 };
 
