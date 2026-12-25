@@ -454,7 +454,37 @@ async function mirrorPrivateLoans(
     note(problems, "the private loans", error.message, "private_loans.sql");
     return 0;
   }
+  // Only once the loans are safely saved, so a charge is never in neither list.
+  await removeRefiled(supabase, "jamie_spending", loans, problems);
   return loans.length;
+}
+
+// A charge can be re-filed in Money App — a gift that turns out to be a loan,
+// or the other way round. It then arrives in the other list, and since the
+// sync only ever adds and updates, the copy in the old table would stay and
+// the same money would be counted twice. This drops the old copy.
+//
+// Done in batches because the ids travel in the URL, which has a length limit.
+async function removeRefiled(
+  supabase: SupabaseClient,
+  table: "jamie_spending" | "debt_transactions",
+  nowElsewhere: ExportLoan[],
+  problems: string[],
+): Promise<void> {
+  const ids = nowElsewhere.map((l) => l.id);
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await supabase
+      .from(table)
+      .delete()
+      .in("moneyapp_tx_id", ids.slice(i, i + 100));
+    if (error) {
+      // No table yet means there's no old copy to remove.
+      if (!missingSchema(error.message)) {
+        note(problems, "the re-filed charges", error.message);
+      }
+      return;
+    }
+  }
 }
 
 // The money spent on Jamie that was never treated as a loan — gifts and the
@@ -480,7 +510,9 @@ async function mirrorJamieSpending(
   );
   if (error) {
     note(problems, "the non-loan spending", error.message, "jamie_spending.sql");
+    return;
   }
+  await removeRefiled(supabase, "debt_transactions", spending, problems);
 }
 
 // ── Pulling on its own, without the button ───────────────────────────────────
