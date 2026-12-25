@@ -87,7 +87,31 @@ export type MoneyStory = {
   asOf: string;
 };
 
-export function getMoneyStory(): MoneyStory {
+// What Chris covered for Jamie in 2026. The one pair of figures here that
+// isn't hand-typed: loans and gifts keep arriving all year, and the typed-in
+// gift total ($2,541, from September) fell thousands behind Money App. These
+// come from the same synced rows the Debt page lists, so the two agree.
+export const COVERED_YEAR = 2026;
+
+export type CoveredForJamie = { loans: number; gifts: number };
+
+// Null when nothing has synced for that year, so the page keeps the typed-in
+// figures rather than claiming he covered $0.
+export function coveredForJamie(
+  loans: { txDate: string; amount: number }[],
+  gifts: { txDate: string; amount: number }[],
+): CoveredForJamie | null {
+  const total = (rows: { txDate: string; amount: number }[]) =>
+    rows
+      .filter((r) => r.txDate.startsWith(`${COVERED_YEAR}-`))
+      .reduce((sum, r) => sum + r.amount, 0);
+  const covered = { loans: total(loans), gifts: total(gifts) };
+  return covered.loans > 0 && covered.gifts > 0 ? covered : null;
+}
+
+const dollars = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+export function getMoneyStory(covered: CoveredForJamie | null = null): MoneyStory {
   return {
     asOf: "September 4, 2026",
     chapters: [
@@ -261,11 +285,15 @@ export function getMoneyStory(): MoneyStory {
       {
         label: "Jamie's private loans & gifts",
         sub: "Average",
-        amount: 2500,
+        // Rounded to the nearest $100, like the other averages here.
+        amount: covered
+          ? Math.round((covered.loans + covered.gifts) / 12 / 100) * 100
+          : 2500,
         basis: "estimated",
         kind: "out",
-        explain:
-          "Roughly $27,600 Chris covered for Jamie in 2026, plus $2,541 in gifts, spread over 12 months.",
+        explain: covered
+          ? `${dollars(covered.loans)} Chris lent Jamie in ${COVERED_YEAR} (less what was paid back), plus ${dollars(covered.gifts)} in gifts and other spending, spread over 12 months.`
+          : "Roughly $27,600 Chris covered for Jamie in 2026, plus $2,541 in gifts, spread over 12 months.",
       },
       {
         label: "Covers the business",
